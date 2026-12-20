@@ -1,0 +1,81 @@
+# BEEVO product and frontend memory
+
+## Product truth
+
+BEEVO is a SaaS store builder for Indian small businesses, independent sellers, creators, and Instagram sellers. It is not a marketplace. Each seller owns one independent store and sells physical products only. Customers submit an order request and are handed off to the seller through WhatsApp; BEEVO does not collect seller-customer order payments. Razorpay is used only for BEEVO subscription payments in the later integration phase.
+
+There is no free plan and no free trial. The fixed one-time terms are ₹299 for 1 month, ₹799 for 3 months, and ₹2,499 for 12 months. Every plan has the same product features. Renewal is manual; no automatic recurring billing claim is permitted. Product/store CTAs go to `/signup`; plan CTAs continue through account/store eligibility and then server-owned Razorpay subscription checkout. The browser never supplies the final price.
+
+Do not advertise digital products, downloads, services, hybrid products, marketplace functionality, shipping integrations, courier tracking, tax automation, GST features, inventory integrations, payment gateways for customer orders, or unverified WhatsApp API automation.
+
+## Public route inventory
+
+- `/` — approved nine-section reference-guided home: dark split hero, flat-lay/Bridging the gap split, four-step process strip, six-card feature grid, dark three-row product showcase, seller workflow, two resource cards, CTA panel, and dark support footer.
+- `/about` — purpose, audience, philosophy, boundaries, CTA.
+- `/features` — seller-task features and explicit handoff/payment boundaries.
+- `/how-it-works` — numbered account, verification, onboarding, plan, product, publishing, sharing, and WhatsApp journey.
+- `/pricing` — three fixed terms, identical entitlements, exclusions, renewal/expiry and payment explanations.
+- `/use-cases` — curated physical-product index.
+- `/use-cases/clothes` — clothing-specific catalogue, sizing, stock and WhatsApp ordering.
+- `/use-cases/jewellery` — jewellery-specific presentation, variants, care/details and WhatsApp ordering.
+- `/use-cases/instagram-sellers` — moving an Instagram physical catalogue into an independent store.
+- `/use-cases/small-business` — small-business physical catalogue and order management.
+- `/use-cases/digital-products` — permanent redirect to `/use-cases/small-business`; not a live navigation or sitemap destination.
+- `/blog` — editorial index with working category/search filters.
+- `/blog/[slug]` — original, substantial physical-product seller guides; only the defined slugs are valid.
+- `/faq` — grouped accessible accordions covering the six requested topics.
+- `/contact` — validated contact form with an honest frontend-only not-sent state until Prompt 6 supplies durable server acceptance.
+- `/terms`, `/privacy`, `/refund-policy`, `/acceptable-use` — full customer-facing documents with numbered sections and active-section contents.
+- `/signup`, `/login` — account destinations required by CTAs/navigation; frontend integration boundaries, never fake account or payment success.
+
+## Shared design system
+
+The supplied SARI WebP and BEEVO PNG were inspected as full-page references and in 15 saved crops. The approved composition combines the SARI forest/lime visual language with the BEEVO home-page order and content structure. The exact reference font file/name was not identifiable; Plus Jakarta Sans is the approved closest available match, not a claim of exact font identification. Unsupported testimonials, ratings, competitor comparisons, and unverified article attribution are intentionally replaced with labelled BEEVO-safe alternatives.
+
+- **Typography:** Plus Jakarta Sans, locally hosted through the font package; weights 400, 500, 600, 700, 800. Display headings use 700/800 with tight tracking; body uses 400/500; labels use 600/700. Never substitute Arial, Roboto, or a generic system font as the primary face.
+- **Colour tokens:** `--brand-950: #052e21` (deep forest), `--brand-900: #0c3d2c`, `--brand-800: #124936`, `--brand-700: #1d5c40`, `--brand-500: #35875e`, `--lime: #b8f135`, `--lime-soft: #efffd8`, `--ink: #10261d`, `--muted: #5c6a62`, `--surface: #ffffff`, `--canvas: #f5f7f2`, `--cream: #edf0eb`, `--line: #dce3da`, `--error: #b42318`, `--success: #157347`.
+- **Type scale:** `--text-xs: 0.75rem`, `--text-sm: 0.875rem`, `--text-base: 1rem`, `--text-lg: 1.125rem`, `--text-xl: 1.25rem`, `--text-2xl: clamp(1.5rem, 2.5vw, 2rem)`, `--text-3xl: clamp(2rem, 4vw, 3rem)`, `--text-hero: clamp(2.65rem, 6vw, 5.4rem)`.
+- **Space/radius:** 4px base spacing; container `--container: 1200px`; section padding `clamp(4rem, 8vw, 7.5rem)`; radii `--radius-sm: 10px`, `--radius-md: 18px`, `--radius-lg: 28px`, `--radius-pill: 999px`.
+- **Borders/shadows/focus:** 1px `--line`; soft shadow `0 18px 50px rgba(6,47,41,.08)`; focus ring `3px solid var(--lime)` with `3px` offset, plus a dark outer ring where needed.
+- **Breakpoints:** 640px small tablet, 768px tablet, 1024px desktop, 1280px wide. Mobile-first CSS; no horizontal overflow at 320px.
+- **Components:** shared header/footer, buttons, cards, badges, breadcrumbs, accordions, forms, alerts, tables, legal TOC, editorial article layouts, and illustrative product UI. `components/home-reference.tsx` owns the approved home composition; its styles are isolated under `.home-reference` in `app/globals.css`. Use SVG/CSS icons and diagrams rather than generated icon images.
+- **Motion:** short 160–220ms transitions, immediate pressed state, and `prefers-reduced-motion: reduce` disabling non-essential movement.
+
+## Asset rules and manifest
+
+Use original, coherent imagery with a warm natural-light Indian seller aesthetic. No text baked into images, watermarks, other-company logos, fake screenshots, or endorsements. Illustrative interface panels are explicitly labelled “Illustrative preview” and are built with HTML/SVG/CSS. Generate at most 10 images in one generation session; use WebP/AVIF derivatives and explicit width/height/aspect ratio. Hero media is eager and high priority; below-fold media is lazy.
+
+Planned local assets:
+
+- `public/images/hero-seller.webp` — Indian independent seller with physical goods and a phone/storefront concept.
+- `public/images/clothes.webp` — physical clothing catalogue photography.
+- `public/images/jewellery.webp` — physical jewellery still life.
+- `public/images/instagram-seller.webp` — creator packing physical orders.
+- `public/images/small-business.webp` — small physical-goods business workspace.
+- `public/images/about-studio.webp` — thoughtful seller/product-making scene.
+- `public/images/blog-photography.webp`, `public/images/blog-whatsapp.webp`, `public/images/blog-stock.webp`, `public/images/blog-launch.webp` — useful editorial covers.
+- `public/images/og-beevo.webp` — original social sharing card artwork without unsupported claims.
+
+Verified with `sharp@0.35.6` on 20 December 2026:
+
+| Artwork | Page-image dimensions | Social derivative |
+| --- | --- | --- |
+| `about-studio` | 2336×1752 | `og-about-studio.webp` — 1200×630 WebP |
+| `blog-launch`, `blog-photography`, `blog-stock`, `blog-whatsapp` | 2560×1600 | Corresponding `og-*.webp` — 1200×630 WebP |
+| `clothes`, `hero-seller`, `instagram-seller`, `jewellery` | 1817×2272 | Corresponding `og-*.webp` — 1200×630 WebP |
+| `small-business` | 2336×1752 | `og-small-business.webp` — 1200×630 WebP |
+| `og-beevo` | — | `og-beevo.webp` — 1200×630 WebP |
+
+Each page artwork has an AVIF/WebP pair under `public/images/`. Next/Image uses the AVIF/WebP source with explicit intrinsic dimensions; Open Graph and Twitter metadata use the 1200×630 WebP derivatives. If an asset cannot be generated, use a labelled CSS/SVG illustration rather than a fabricated product screenshot or stock claim.
+
+## Page states and integration boundaries
+
+Every route has a semantic H1, logical headings, useful links, responsive/empty/error states where applicable, and metadata. Loading UI is used only for real asynchronous work. There are no fake form-success messages, dead CTAs, `href="#"`, lorem ipsum, or disabled placeholder buttons. Contact/account integration functions are typed in `lib/integrations`; a missing server connection produces an explicit not-sent/error state. Prompt 6 owns durable persistence, transactional email, account eligibility, and server-owned plan/payment configuration.
+
+## Editorial attribution and dates
+
+No verified BEEVO article author or publication/update date was supplied. Do not add an author, visible publication date, Open Graph article date, JSON-LD date, or sitemap `lastModified` from the build date. The current guides intentionally omit those values; optional fields in `lib/blog.ts` can be populated only from editorial evidence. JSON-LD uses the BEEVO publisher rather than an invented author.
+
+## Research and release notes
+
+See `RESEARCH.md` for source URLs, publishers, dates, access date, decisions, and research limitations. See `ROUTE_CHECKLIST.md` for implementation verification and exact QA outcomes. See `DEPLOYMENT.md` for release blockers, Search Console verification, analytics consent/privacy treatment, and performance budgets. Prompt 2 remains paused; Prompt 6 durable contact/email and verified legal operator details remain release blockers.

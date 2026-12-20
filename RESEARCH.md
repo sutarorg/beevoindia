@@ -1,0 +1,84 @@
+# BEEVO public website research
+
+**Research reference date:** 20 December 2026  
+**Access date for every source below:** 20 December 2026  
+**Scope:** frontend-only public marketing site. No account, order-payment, or contact-message backend is implied by this phase.
+
+## Reference inspection
+
+The supplied Google Drive file was opened through the connected Drive app. It is a WebP named `1e5ad2daf856683b06eb77144e4c3b35.webp`, 322,278 bytes, last modified 20 December 2026. The same image was supplied as an attachment and was visually inspected in the workspace viewer.
+
+The reference is a very long, desktop-oriented full-page screenshot for a different communication product. It provides useful composition cues only: a deep forest-green hero, bright green accents, off-white sections, rounded media cards, bold geometric headings, compact navigation, and alternating light/dark editorial bands. Its communication features, customer proof, ratings, logos, and copy are not BEEVO facts and are not reused. No pixel-accuracy claim is made; the image does not provide a reliable responsive specification. Plus Jakarta Sans remains the starting typeface, as requested.
+
+## Source notes and decisions
+
+| Source | Publisher | Published / updated | Decision informed |
+| --- | --- | --- | --- |
+| https://nextjs.org/docs/app/guides/production-checklist | Next.js | Living documentation; no date shown in fetched text | Use App Router Server Components by default, client components only for interaction, Link prefetching, static rendering where possible, explicit image dimensions, and accessible error/404 states. |
+| https://nextjs.org/docs/app/api-reference/functions/generate-metadata | Next.js | Living documentation; no date shown in fetched text | Keep metadata generation in Server Components; use route data for canonical, Open Graph, and article metadata. |
+| https://nextjs.org/docs/app/api-reference/file-conventions/metadata | Next.js | Search result last updated 7 November 2026; accessed 20 December 2026 | Use file-based sitemap and robots conventions; restrict sitemap URLs to canonical public pages. |
+| https://developers.google.com/search/docs/fundamentals/creating-helpful-content | Google Search Central | Search result dated 18 August 2022; living guidance | Write original, substantial seller guides; avoid keyword stuffing, mass thin pages, unsupported promises, and search-first copy. |
+| https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap | Google Search Central | Living guidance; no date shown in fetched text | Emit absolute canonical URLs in a UTF-8 root sitemap and do not include private or non-canonical routes. |
+| https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data | Google Search Central | Living guidance; no date shown in fetched text | Use JSON-LD only for information visible on the page; prefer fewer complete, accurate objects and validate before release. |
+| https://developers.google.com/search/docs/appearance/structured-data/merchant-listing | Google Search Central | Living guidance; no date shown in fetched text | Do not add Product/Offer merchant markup to BEEVO's own pricing pages: BEEVO sells a software subscription, not a physical seller product. |
+| https://web.dev/articles/vitals | web.dev | Published 4 May 2020; updated 31 October 2024 | Budget for LCP, INP, and CLS at the 75th percentile; prioritize stable media and small interaction bundles rather than promising universal speed. |
+| https://web.dev/articles/top-cwv | web.dev | Search result dated 31 October 2024 | Use fetch priority for the hero image, lazy-load below-fold images, and reserve aspect ratios to reduce layout shift. |
+| https://www.w3.org/WAI/WCAG22/quickref/ | W3C WAI | WCAG 2.2 living quick reference | Use semantic HTML, text alternatives, visible focus, labelled controls, keyboard operation, and AA contrast as acceptance criteria. |
+| https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html | W3C WAI | WCAG 2.2 understanding document | Make primary pointer targets at least 24 CSS px, with a comfortable 44 px target goal for important mobile controls. |
+| https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html | W3C WAI | WCAG 2.2 understanding document | Provide a persistent, high-contrast focus indicator and never remove it without a visible replacement. |
+| https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html | W3C WAI | WCAG 2.2 understanding document | Keep motion subtle and disable non-essential transitions under prefers-reduced-motion. |
+| https://www.nngroup.com/articles/mobile-usability-update/ | Nielsen Norman Group | 22 March 2015 (page text inspected) | Prioritise content over navigation chrome on small screens, use a shallow mobile IA, and preserve useful content rather than arbitrarily removing it. |
+| https://www.nngroup.com/articles/accordions-on-desktop/ | Nielsen Norman Group | 30 July 2023 (page text inspected) | Use descriptive accordion buttons, visible state, and user control; avoid automatic closing and inaccessible hidden content. |
+| https://www.nngroup.com/articles/principles-visual-design/ | Nielsen Norman Group | 1 March 2020; last reviewed 1 September 2026 | Establish hierarchy through scale, spacing, contrast, and placement instead of decorative effects. |
+| https://baymard.com/blog/checkout-flow-ux-optimization | Baymard Institute | 23 April 2026; updated 2 November 2026 | Keep the path to a plan explicit and predictable, label the next action, review costs before submission, and do not introduce hidden charges or manipulative checkout friction. |
+| https://www.meity.gov.in/documents/act-and-policies/digital-personal-data-protection-rules-2025-gDOxUjMtQWa | Ministry of Electronics and Information Technology | Rules page lists 14 November 2025; corrigendum listed 16 December 2025 | Use the official Rules and corrigendum as legal research sources; do not treat a summary as a substitute for the notified text. |
+| https://www.meity.gov.in/static/uploads/2025/11/c56ceae6c383460ca69577428d36828b.pdf | Gazette of India / MeitY | Notification dated 13 November 2025 | Record the DPDP Act phased commencement accurately: initial provisions on publication, Consent Manager provisions after one year, and remaining listed provisions after eighteen months. |
+| https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf | Gazette of India / MeitY | Rules notification dated 13 November 2025 | Check the Rules' commencement clauses and security/transparency principles; legal copy must not claim that every later obligation is already operative on 20 December 2026. |
+| https://www.pib.gov.in/PressReleseDetailm.aspx?PRID=2336151&lang=1&reg=1 | Press Information Bureau / MeitY | Posted 14 November 2026 | As of the reference date, the Consent Manager registration phase began 13 November 2026; other key provisions are scheduled for 13 May 2027. Do not describe the whole DPDP framework as fully operative. |
+| https://www.indiacode.nic.in/handle/123456789/15256?sam_handle=123456789%2F1362 | India Code | Act enacted 9 August 2019; enforcement information includes 24 July 2020 | Use the Consumer Protection Act, 2019 as the primary legal reference and avoid inventing entity-specific duties or timelines. |
+| https://www.consumerprotection.in/consumer-protection-e-commerce-rules-2020/ | Department of Consumer Affairs | Notification dated 23 July 2020 | Review the E-Commerce Rules where applicable; BEEVO's independent-store, non-marketplace model must be described precisely rather than relabelled as a marketplace. |
+| https://www.consumerprotection.in/rule-4-duties-of-e-commerce-entities/ | Department of Consumer Affairs | Rules text, 23 July 2020 | Operator identity, addresses, grievance details, and statutory response duties require verified configuration; they are release blockers, not values to guess. |
+| https://www.consumerprotection.in/rule-6-duties-of-sellers-on-marketplace/ | Department of Consumer Affairs | Rules text, 23 July 2020 | Sellers remain responsible for accurate product information, lawful content, fulfilment, and customer communication; no marketplace claims are made. |
+| https://razorpay.com/docs/payments/subscriptions/workflow/?preferred-country=IN | Razorpay | Last modified 15 December 2026 | Razorpay documentation describes subscription flows generally. BEEVO's fixed one-time term and manual renewal remain the product truth; no automatic recurring billing claim is allowed. |
+| https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/ | W3C WAI | Living pattern; no date shown in fetched text | Keep a labelled navigation landmark and ordered list, identify the current page, and align breadcrumbs with the shared responsive container. |
+| https://developers.google.com/search/docs/appearance/structured-data/article | Google Search Central | Living guidance; no date shown in fetched text | Keep visible publication/update dates and Article markup consistent. Do not invent a named author; author attribution remains a release item until supplied. |
+| https://nextjs.org/docs/app/getting-started/metadata-and-og-images | Next.js | Living documentation; no date shown in fetched text | Use `metadataBase`, explicit social image descriptors, and route-specific metadata; verify rendered tags after the production build. |
+| https://nextjs.org/docs/app/api-reference/components/image | Next.js | Living documentation; no date shown in fetched text | Preserve intrinsic width/height and responsive `sizes` to reserve space and avoid unnecessary image downloads. |
+| https://developers.facebook.com/documentation/sharing/webmasters/images | Meta for Developers | Updated 30 June 2026 | Use a 1200×630 social card, explicit dimensions, and a public image URL; platform preview verification remains a deployment step. |
+
+## Supplemental research consolidated on 20 December 2026
+
+These sources inform editorial guidance or QA only. They do not establish BEEVO features, integrations, legal identity, customer results, or performance claims.
+
+| Source | Publisher / date evidence | Decision informed |
+| --- | --- | --- |
+| https://www.adobe.com/in/creativecloud/photography/discover/product-photography.html | Adobe Creative Cloud India; living page, fetched 20 December 2026 | Use clean backgrounds, controlled/diffused lighting, repeatable framing, and accurate editing as practical photography guidance. No equipment purchase or conversion claim is made. |
+| https://www.storebase.in/landing/blog/product-photography-tips-online-store | StoreBase; living blog, fetched 20 December 2026 | Useful angle/shot-list ideas were considered. The page's numerical conversion/return statistics were not independently verified and are not reused. |
+| https://heartsandlaserbeams.com/creative-business/creative-seller-product-photography-guide/ | Secondary maker editorial; page displays 29 July 2026, fetched 20 December 2026 | Considered for repeatable home-setup ideas only. It is not treated as authoritative evidence for BEEVO, marketplace rules, or business outcomes. |
+| https://whatsappbusiness.com/policy/ | WhatsApp for Business; last updated 23 September 2026, fetched 20 December 2026 | Requires contact details plus opt-in permission, notices/permissions required by law, and honoring opt-out requests. The site does not claim that BEEVO operates a WhatsApp API or automation service. |
+| https://developers.facebook.com/documentation/business-messaging/whatsapp/getting-opt-in | Meta for Developers; updated 16 June 2026, fetched 20 December 2026 | Reinforces clear business identification, opt-in categories, and clear opt-out flows. Recheck current policy before any future messaging integration. |
+| https://developers.google.com/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites | Google Search Central; living guidance, fetched 20 December 2026 | Keep persistent canonical URLs and consistent internal links/sitemaps. This does not imply that BEEVO has variant product pages or a merchant integration. |
+| https://help.shopify.com/en/manual/sell-in-person/shopify-pos/inventory-management/products/variants | Shopify Help Center; living documentation, fetched 20 December 2026 | Variant-level stock is a useful general catalogue routine. It is not evidence of a Shopify or other inventory integration in BEEVO. |
+| https://squareup.com/help/us/en/article/8331-set-up-inventory-tracking | Square Support Center; living documentation, fetched 20 December 2026 | Consider per-variation counts, explicit units, and periodic physical checks as seller-side operational advice only. |
+| https://www.consumerprotection.in/rule-4-duties-of-e-commerce-entities/ | Department of Consumer Affairs; Rules text dated 23 July 2020, fetched 20 December 2026 | Rule 4 lists legal name, addresses, customer-care/grievance contacts, and response duties where applicable. Applicability and operator-specific values still require verified legal review; no timelines were copied into BEEVO copy. |
+| https://playwright.dev/docs/accessibility-testing | Playwright; living documentation, searched 20 December 2026 | `@axe-core/playwright` provides structured `AxeBuilder.analyze()` violations. Automated axe checks supplement, rather than replace, keyboard and manual visual review. |
+
+### Search-only lead not used as evidence
+
+- https://business.meta.com/news/how-to-create-a-social-media-strategy/ — Meta Business search result was inspected on 20 December 2026, but direct page fetching returned HTTP 403. It may inform future campaign ideation only; no statistics, product capability, or performance claim from it is used.
+
+## Product and conversion decisions
+
+- **Positioning:** one independent online store per seller, physical products only, with customers handed off to the seller through WhatsApp for an order request. BEEVO is not a marketplace.
+- **Payment boundary:** BEEVO subscription payments are separate from seller-customer product payments. The three fixed terms are ₹299 / 1 month, ₹799 / 3 months, and ₹2,499 / 12 months. There is no free plan or trial. All plans have the same features; renewal is manual.
+- **Trust without invented proof:** use plain explanations of what happens and does not happen, transparent prices, labelled illustrative UI, and useful guides. Do not use customer counts, testimonials, ratings, awards, merchant logos, or sales claims.
+- **Information architecture:** Home → Features / How it works / Use cases / Pricing / Resources, with a compact mobile menu and direct links to support and legal pages. Category pages have distinct intent and content.
+- **Interaction:** progressive disclosure for FAQs and legal contents; accessible native buttons and links; real inline validation; no fake success. A valid contact submission in this frontend-only phase must produce an honest not-sent/retry-safe state until the server integration exists.
+- **SEO:** canonical origin `https://beevo.in`, no trailing slash for internal routes except the root, unique metadata per indexable page, absolute sitemap URLs, and no merchant Product schema for BEEVO subscriptions.
+- **Performance:** locally hosted Plus Jakarta Sans, optimised WebP/AVIF assets where available, explicit dimensions, eager hero media, lazy below-fold media, minimal client bundles, and reduced-motion support.
+
+## Release research limitations
+
+The reference does not supply BEEVO's legal operator identity, registered address, GSTIN, grievance officer, or verified statutory support timelines. Those details must come from verified project/configuration records before legal publication. They are tracked in `DEPLOYMENT.md`; no values are fabricated here.
+
+No verified BEEVO article author or publication/update date was supplied. The six guides therefore omit author bylines, visible publication dates, article date metadata, and sitemap `lastModified` values rather than presenting the build date as an editorial date. Optional date fields can be restored only from editorial evidence; the publisher-only JSON-LD remains in place until a verified author is available.
