@@ -8,6 +8,7 @@ import "./globals.css";
 import "./design-system.css";
 import "./secondary-pages.css";
 import "./auth.css";
+import "./dashboard.css";
 import { ConditionalSiteHeader, ConditionalSiteFooter } from "@/components/site-chrome";
 import { defaultSocialImage } from "@/lib/metadata";
 import { SITE } from "@/lib/site";

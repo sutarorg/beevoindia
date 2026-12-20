@@ -2,9 +2,9 @@
 
 **Date:** 20 December 2026 (UTC)
 
-**Current phase:** frontend-only seller account, onboarding, and subscription-payment experience.
+**Current phase:** frontend-only seller account, onboarding, subscription-payment, and 35-route seller-dashboard experience.
 
-**Integration status:** Supabase and Razorpay are not connected. The same-origin API handlers deliberately return `503` with `code: "not_configured"`; no real account, email, store, slug, payment, or entitlement is created.
+**Integration status:** Supabase and Razorpay are not connected. The same-origin auth, onboarding, and seller API handlers deliberately return `503` with `code: "not_configured"`; no real account, email, store, slug, seller record, payment, or entitlement is created.
 
 ## 1. Non-negotiable product boundaries
 
@@ -35,7 +35,8 @@
 | Onboarding integration | `lib/integrations/onboarding.ts` | Draft, slug, setup submission, order, verification, and status boundaries. |
 | Checkout adapter | `lib/integrations/razorpay.ts` | Opens Checkout only when the official `window.Razorpay` adapter is supplied; never handles a secret. |
 | UI | `components/auth/`, `components/onboarding/` | Accessible forms, five-step wizard, summary, and separate payment states. |
-| Same-origin handlers | `app/api/auth/**`, `app/api/onboarding/**`, `app/auth/callback/route.ts` | Explicit unavailable responses and safe callback redirects until Prompt 6 replaces them. |
+| Same-origin handlers | `app/api/auth/**`, `app/api/onboarding/**`, `app/api/seller/**`, `app/auth/callback/route.ts` | Explicit unavailable responses and safe callback redirects until Prompt 6 replaces them. |
+| Seller dashboard | `lib/seller/**`, `components/dashboard/**`, `app/dashboard/**` | Typed seller contracts, same-origin transport, 35 routes/loading states, responsive seller workspace, and explicit unavailable states; see `PROMPT3_HANDOFF.md`. |
 
 The frontend requires explicit success fields before displaying confirmation. Incomplete successful-looking responses are treated as errors. Login uses the account resolver's destination; a client-supplied `next` is only a request hint and is never the final fallback.
 
@@ -89,9 +90,9 @@ Server-side validation must cover business name, physical-product category, cont
 - [ ] Run lint, TypeScript, unit tests, production build, Playwright, axe, and responsive checks against the integrated build.
 - [ ] Complete production Search Console, social-preview/Rich Results, and field Core Web Vitals checks.
 
-The `google_drive`, `supabase`, and `vercel` connectors are off in this conversation. Enable the one needed for a later integration task before asking the agent to use it; do not paste credentials into chat.
+Google Drive is enabled in the latest connected-app note, but no new Drive file was used for Prompt 3. Supabase and Vercel remain off; enable the one needed for a later integration task before asking the agent to use it. Do not paste credentials into chat.
 
-## 7. Current frontend QA evidence
+## 7. Prompt 2 historical QA evidence
 
 - `npm run typecheck` — passed.
 - `npm run lint` — passed.
@@ -107,3 +108,17 @@ The `google_drive`, `supabase`, and `vercel` connectors are off in this conversa
 Browser interaction tests use mocked same-origin responses to exercise UI states. The separate real-handler tests verify that disconnected endpoints return `503 not_configured`. Neither form of testing connects Supabase or Razorpay.
 
 See `ROUTE_CHECKLIST.md` for route-level evidence, `DEPLOYMENT.md` for release blockers, and `RESEARCH.md` for source notes.
+
+## 8. Prompt 3 current frontend QA
+
+- `npm run typecheck` and `npm run lint` — passed.
+- `npm test` — **15/15 passed**.
+- `npm run build` — passed; all **35 seller-dashboard routes** generated with **35 loading files**.
+- Full Playwright suite — **54/54 passed** against the production build.
+- Dashboard route/layout checks — **35/35** routes have one H1 and no 320px overflow.
+- Dashboard axe — **35 mobile + 7 representative desktop** routes, no automated violations; public axe coverage also passed.
+- Dashboard captures — **105 full-page + 105 viewport JPEGs** across 35 routes and three viewports.
+- Seller regressions — **4/4 passed** for incomplete confirmations, bounded discounts, order-status refresh, and local-media URL exclusion.
+- `npm audit --omit=dev` — **0 vulnerabilities**.
+
+The complete route map, implementation notes, and Prompt 6 seller-API requirements are in `PROMPT3_HANDOFF.md`. Seller handlers remain disconnected and return `503 not_configured`; mocked browser responses are not production integration evidence.

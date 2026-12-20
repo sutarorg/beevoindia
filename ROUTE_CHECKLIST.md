@@ -1,7 +1,7 @@
 # Route implementation and QA checklist
 
 **Acceptance checkpoint:** 20 December 2026 (UTC)  
-**Scope:** Prompt 1 public marketing routes plus the Prompt 2 frontend-only seller account, onboarding, and subscription-payment routes.
+**Scope:** Prompt 1 public marketing routes, Prompt 2 frontend-only seller account/onboarding/payment routes, and the Prompt 3 35-route seller dashboard frontend.
 **Status key:** **implemented** means the route and specified interactions exist in code. Visual and automated verification are recorded separately. No route is marked complete solely because a file exists.
 
 | Route | Required sections / checks | Implementation | Visual QA | Interaction / SEO QA |
@@ -33,9 +33,9 @@
 | `/auth/callback` | Safe auth callback redirect without exposing credentials | Placeholder redirect implemented; Prompt 6 must perform PKCE exchange server-side | N/A (redirect) | Verification/recovery callback tests passed; tokens are not forwarded and external `next` is rejected |
 | `/onboarding` | Five focused steps, required business fields, editable server-checked slug, optional logo/description, +91 WhatsApp contact, optional INR product, fixed plan intent, summary | Frontend wizard implemented; browser draft only until Prompt 6 | Initial step captured at all three viewports | Validation, Back/refresh resume, skipped product, plan review, slug pending/taken/network/retry tests passed with mocked same-origin APIs; real draft/slug APIs return `503 not_configured` |
 | `/onboarding/payment` | Separate plan review and pending, dismissed, failed, verified-success, reconciliation, and unavailable states | Frontend payment state machine implemented; no live Razorpay connection | Empty/plan-missing state captured at all three viewports | Eight browser tests passed with mocked Checkout/API responses; real order/status/verify APIs return `503 not_configured` |
-| `/dashboard` | Explicit protected-data placeholder; no seller records or entitlement shown | Placeholder implemented | Captured at all three viewports | No data/access claim; real protected data remains Prompt 6 scope |
+| `/dashboard` and 34 sibling seller routes | Responsive seller navigation, orders, products, categories/discounts, store, insights, account/security/notifications, subscription, explicit states and owner-only preview UI | Prompt 3 frontend implemented; seller APIs disconnected | 105 dashboard full-page + 105 viewport captures; selected full-size review completed | 35/35 H1/320px checks; dashboard axe and interaction regressions passed; real protected data remains Prompt 6 scope |
 
-## Global acceptance
+## Prompt 1–2 historical acceptance
 
 - [x] **186 screenshots captured:** 31 rendered routes at mobile 390×844, tablet 768×1024, and desktop 1440×900, with both viewport and full-page JPEGs. Representative visual review covered the marketing templates and the new auth, onboarding, payment, recovery, verification, and dashboard captures.
 - [x] **320px overflow check passes** on all 31 rendered routes, with one H1 per route.
@@ -76,3 +76,11 @@ The full Playwright run passed all 44 tests. The focused suites also passed inde
 - [ ] Optional Drive reference re-inspection if the Drive connector is enabled; no new visual claim is made from the unavailable reference.
 
 Prompt 2's frontend is implemented for this phase. It is not a live account or payment deployment; see `PROMPT6_HANDOFF.md` for the integration contract and release checklist.
+
+## Prompt 3 current acceptance
+
+- **35 dashboard routes and 35 loading files** are implemented; the canonical inventory and API map are in `lib/seller/routes.ts`, with the complete route table in `PROMPT3_HANDOFF.md`.
+- Current production-build QA passed: typecheck, lint, unit **15/15**, full Playwright **54/54**, and `npm audit --omit=dev` **0 vulnerabilities**.
+- Dashboard-specific checks: **35/35** routes have one H1 and no 320px overflow; axe passed **35 mobile + 7 representative desktop** routes; **105 full-page + 105 viewport** captures were reviewed at mobile/tablet/desktop.
+- Four focused seller regressions passed for incomplete confirmations, bounded discounts, order-transition refresh, and local-media URL exclusion.
+- Seller handlers remain `503 not_configured`; no live seller backend, payment, or entitlement is claimed. See `PROMPT3_HANDOFF.md` for implementation and Prompt 6 boundaries.

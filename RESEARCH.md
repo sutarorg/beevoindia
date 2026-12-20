@@ -2,7 +2,7 @@
 
 **Research reference date:** 20 December 2026  
 **Access date for every source below:** 20 December 2026  
-**Scope:** frontend-only public marketing site. No account, order-payment, or contact-message backend is implied by this phase.
+**Scope:** frontend-only public marketing site and Prompt 3 seller-dashboard frontend. No account, seller-record, order-payment, contact-message, or other live backend is implied by these phases.
 
 ## Reference inspection
 
@@ -109,6 +109,22 @@ No verified BEEVO article author or publication/update date was supplied. The si
 | https://baymard.com/blog/checkout-flow-ux-optimization | Baymard Institute; published 23 April 2026, updated 2 November 2026 | Keep onboarding linear and predictable, make the next action explicit, support safe backward navigation, preserve data, and review the exact charge before payment. |
 | https://baymard.com/research-articles/avoid-multi-column-forms | Baymard Institute; published 31 October 2023 | Use a single-column mobile form and avoid extensive multicolumn layouts that make required fields easy to miss. |
 
-**Prompt 2 reference limitation:** the Google Drive connector is disabled in this session, so the newly supplied Drive reference URL could not be opened through the connector. No new font, colour, spacing, or visual-accuracy claim is made from that URL. The existing Plus Jakarta Sans and Prompt 1 tokens remain the approved fallback; the reference can be re-inspected if Drive is enabled.
+**Prompt 2 historical reference limitation:** the Google Drive connector was disabled during that earlier pass, so the newly supplied Drive reference URL could not be opened through the connector. No new font, colour, spacing, or visual-accuracy claim was made from that URL. The existing Plus Jakarta Sans and Prompt 1 tokens remain the approved fallback.
 
 **Prompt 2 confirmation rule:** the frontend treats only explicit success payloads as confirmation. Incomplete responses remain errors, login's final destination is owned by the account resolver, and payment status must match the expected order before entitlement can be shown. Prompt 6 must repeat these checks on the server.
+
+## Prompt 3 seller-dashboard research — 20 December 2026
+
+These sources inform frontend structure and accessibility only. They do not establish a live BEEVO seller backend, integration, or performance result.
+
+| Source | Publisher / evidence | Decision informed |
+| --- | --- | --- |
+| https://nextjs.org/docs/app/guides/production-checklist | Next.js; living documentation, fetched during Prompt 3 research | Use Server Components/layouts by default, stream route-level loading UI, avoid unnecessary private-data caching, and keep seller interactions in client boundaries. |
+| https://www.nngroup.com/articles/skeleton-screens/ | Nielsen Norman Group; fetched during Prompt 3 research | Make full-page skeletons mirror the eventual page shape rather than rendering only the app frame. The 35 route loading files use overview/list/detail/editor/analytics/store/subscription/account variants. |
+| https://www.w3.org/WAI/WCAG22/Techniques/html/H39 | W3C WAI; fetched during Prompt 3 research | Use table `caption` elements to associate visible titles with seller data tables; charts also have text alternatives. |
+| https://www.w3.org/WAI/WCAG22/quickref/ | W3C WAI; WCAG 2.2 living quick reference | Preserve labels, keyboard operation, focus/reflow, semantic tables, and accessible error/empty states. |
+| https://web.dev/articles/vitals | web.dev; living performance guidance | Treat LCP/INP/CLS as measurement goals, not guarantees; local rendered tests do not establish field Core Web Vitals. |
+
+**Current reference status:** Google Drive is enabled in the latest connected-app note, but no new Drive file was read for Prompt 3. The existing attached reference and approved Plus Jakarta Sans/forest/lime tokens remain the visual basis; no new visual-accuracy or font-identification claim is made. Supabase and Vercel remain off.
+
+**Prompt 3 confirmation rule:** seller mutations require explicit, shape-checked success payloads. Local media previews are never saved URLs, discount rules require bounded targets and usage limits, and missing metrics/payment states remain unavailable rather than being estimated.
