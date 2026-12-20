@@ -1,0 +1,70 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { LockKeyhole, ShieldCheck } from "lucide-react";
+import type { PublicOrder } from "@/lib/store/contracts";
+import { getOrderConfirmation } from "@/lib/store/client";
+import { OrderStatusTimeline, OrderSummary, statusLabel } from "./order-status";
+
+type ConfirmationState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "success"; order: PublicOrder };
+
+export function OrderConfirmation({ storeSlug }: { storeSlug: string }) {
+  const params = useParams<{ token: string }>();
+  const token = typeof params.token === "string" ? params.token : "";
+  // Remount for a new credential so a previous order can never remain visible.
+  return <OrderConfirmationForToken key={token} storeSlug={storeSlug} token={token} />;
+}
+
+function OrderConfirmationForToken({ storeSlug, token }: { storeSlug: string; token: string }) {
+  const [state, setState] = useState<ConfirmationState>({ status: "loading" });
+  const base = `/store/${storeSlug}`;
+
+  useEffect(() => {
+    let active = true;
+    getOrderConfirmation(storeSlug, token).then((result) => {
+      if (!active) return;
+      setState(result.ok ? { status: "success", order: result.data.order } : { status: "error", message: result.message });
+    });
+    return () => { active = false; };
+  }, [storeSlug, token]);
+
+  if (state.status === "loading") {
+    return <div className="store-confirmation-loading" aria-busy="true" aria-label="Verifying secure order confirmation"><span /><span /><span /></div>;
+  }
+
+  if (state.status === "error") {
+    return (
+      <div className="store-empty-state store-confirmation-error">
+        <LockKeyhole size={32} aria-hidden="true" />
+        <h1>We couldn’t open this confirmation</h1>
+        <p role="alert">{state.message}</p>
+        <p>No customer details were revealed. Use tracking with both your reference and private access token.</p>
+        <Link href={`${base}/track`} className="store-button store-button-primary">Go to order tracking</Link>
+        <Link href={base} className="store-text-link">Return to store</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="store-confirmation">
+      <div className="store-success-heading">
+        <ShieldCheck size={32} aria-hidden="true" />
+        <p className="store-product-kicker">Secure confirmation · no customer details exposed</p>
+        <h1>{statusLabel(state.order.status)}</h1>
+        <p>Reference <strong>{state.order.reference}</strong>. This page was verified with the private access token; a reference alone is not enough.</p>
+      </div>
+      <OrderStatusTimeline order={state.order} />
+      <OrderSummary order={state.order} />
+      <div className="store-success-actions">
+        <Link href={`${base}/track`} className="store-button store-button-secondary">Track this request</Link>
+        <Link href={base} className="store-text-link">Return to store</Link>
+      </div>
+      <p className="store-privacy-note"><LockKeyhole size={16} aria-hidden="true" />BEEVO does not collect customer-order payments. Seller confirmation and any later payment arrangement are separate from this saved request.</p>
+    </div>
+  );
+}

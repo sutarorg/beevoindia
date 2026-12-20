@@ -128,3 +128,35 @@ These sources inform frontend structure and accessibility only. They do not esta
 **Current reference status:** Google Drive is enabled in the latest connected-app note, but no new Drive file was read for Prompt 3. The existing attached reference and approved Plus Jakarta Sans/forest/lime tokens remain the visual basis; no new visual-accuracy or font-identification claim is made. Supabase and Vercel remain off.
 
 **Prompt 3 confirmation rule:** seller mutations require explicit, shape-checked success payloads. Local media previews are never saved URLs, discount rules require bounded targets and usage limits, and missing metrics/payment states remain unavailable rather than being estimated.
+
+## Prompt 4 customer storefront research — 20 December 2026
+
+All sources below were fetched or inspected for this phase. They inform frontend UX and contracts only; they do not connect a seller backend, payment service, WhatsApp delivery service, or inventory system.
+
+| Source | Publisher / dated evidence | Decision informed |
+| --- | --- | --- |
+| https://baymard.com/blog/checkout-flow-ux-optimization | Baymard Institute; published 23 April 2026, updated 2 November 2026 | Keep checkout linear and predictable, make forward actions explicit, preserve backward navigation and entered data, minimize fields, and avoid forced account creation or interruptions. |
+| https://baymard.com/research-articles/current-state-of-checkout-ux | Baymard Institute; published 13 November 2024, updated 3 November 2026 | Make guest checkout prominent, use persistent labels, mark required/optional fields, provide inline corrective errors, and retain input after failures. |
+| https://baymard.com/research-articles/current-state-ecommerce-product-page-ux | Baymard Institute; published 24 October 2023, updated 18 March 2026 | Expose variant choices as buttons rather than hidden dropdowns, keep unavailable choices visible, use useful gallery thumbnails, and prioritize mobile product name/price/variant actions. |
+| https://baymard.com/blog/reduce-cart-abandonment | Baymard Institute; published 19 May 2026, updated 2 November 2026 | Show the full cost or a clearly explained estimate, keep shipping information visible, avoid hidden fees, and do not invent free shipping or delivery promises. |
+| https://baymard.com/blog/audit-checkout-flow-hidden-friction | Baymard Institute; published 13 May 2026 | Audit cart persistence, cost clarity, guest access, form friction, autofill, inline validation, and recovery; test real mobile and desktop interactions as well as emulation. |
+| https://nextjs.org/docs/app/getting-started/server-and-client-components | Next.js; living App Router documentation fetched 20 December 2026 | Server-render public store/collection/product content by default; isolate gallery, cart, and form browser APIs in small Client Components and pass only needed props. |
+| https://nextjs.org/docs/app/guides/client-side-data-fetching | Next.js; last updated 12 October 2026 | Use server-provided initial data where possible and make any optimistic browser update reversible with rollback on failure. |
+| https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data | Google Search Central; living documentation fetched 20 December 2026 | Prefer complete, accurate JSON-LD matching visible content; never add markup for invisible or private information. |
+| https://developers.google.com/search/docs/appearance/structured-data/merchant-listing | Google Search Central; living documentation fetched 20 December 2026 | Add Product/Offer markup only when product, price, availability, seller, and any shipping/return facts are visible and verified; validate with Rich Results Test before production claims. |
+| https://developers.google.com/search/docs/appearance/structured-data/product | Google Search Central; living documentation fetched 20 December 2026 | Distinguish merchant listing markup from editorial product snippets; do not invent reviews, ratings, shipping, or availability. |
+| https://web.dev/articles/vitals | web.dev; published 4 May 2020, updated 31 October 2024 | Measure LCP ≤2.5s, INP ≤200ms, and CLS ≤0.1 at the 75th percentile as goals, not universal guarantees; reserve image dimensions and limit third-party widgets. |
+| https://www.w3.org/WAI/WCAG22/quickref/ | W3C WAI; WCAG 2.2 living quick reference | Require text alternatives, keyboard operation, visible focus, reflow, semantic controls, and accessible loading/error/empty states. |
+| https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html | W3C WAI; WCAG 2.2 | Keep labels and format instructions persistently visible and programmatically associated with every checkout field. |
+| https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html | W3C WAI; WCAG 2.2 | Identify the exact invalid field in text and explain the correction; do not rely only on native or generic validation. |
+
+### Prompt 4 design and commerce decisions
+
+- **Guest request flow:** no customer account or Razorpay step. The browser may validate contact/address fields, but only a durable server response can produce “Order request saved.” WhatsApp opening, message delivery, and seller confirmation remain separate states.
+- **Pricing and shipping:** browser prices are snapshots for preview only. Unknown shipping is labelled “confirmed by the seller”; never display ₹0, free shipping, a delivery date, or a final authoritative total without server-backed facts.
+- **Cart:** persist a cart scoped by the canonical store slug, with variant IDs and quantities. Never merge carts across stores. Local add/update/remove feedback is reversible and does not represent server stock confirmation.
+- **Product discovery:** use real published products and categories only. Search, sort, filters, related products, and counts must come from the same store/resource response. Empty and unavailable states are explicit.
+- **Variants and gallery:** use visible button selectors with selected/unavailable states, variant-specific price/stock where returned, touch/keyboard thumbnails, and an accessible dialog lightbox. Out-of-stock products cannot offer an enabled add-to-cart action.
+- **Checkout and privacy:** required fields are full name, mobile number, address lines, locality, city, state, and Indian PIN code; email and order note are optional. Preserve input on validation/server failure and reuse one idempotency key for the intended attempt. Order references alone never grant access to customer PII.
+- **Preview gallery:** four clearly labelled showcase configurations are isolated demonstration content, not publishable themes, merchant inventory, testimonials, or a public theme picker. The production storefront has one standard renderer with bounded seller branding.
+- **SEO and performance:** eligible published store/product/collection pages may be indexable; cart, checkout, confirmation, tracking, and unpublished resources are noindex. Use responsive AVIF/WebP images with dimensions, lazy loading below the fold, and no autoplay/heavy widgets. Local tests do not establish field Core Web Vitals.

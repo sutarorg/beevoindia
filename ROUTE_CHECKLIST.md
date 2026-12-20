@@ -65,6 +65,23 @@ The full Playwright run passed all 44 tests. The focused suites also passed inde
 
 **Test-data boundary:** browser interaction tests use mocked same-origin API/Checkout responses to exercise UI states. Separate tests exercise the real disconnected handlers and confirm `503 not_configured`. No test result is evidence of a live Supabase or Razorpay integration.
 
+## Prompt 4 storefront acceptance
+
+| Route type | Required behavior | Implementation / visual QA | Interaction / privacy / SEO QA |
+| --- | --- | --- | --- |
+| `/store/[slug]` | Clearly illustrative store catalogue, bounded brand header, product count/collections, no seller-dashboard chrome | Four labelled previews implemented with shared responsive renderer; full-page captures at all three viewports | Isolated store chrome and navigation passed; noindex/no Product JSON-LD passed |
+| `/store/[slug]/collection/[collectionSlug]` | Typed collection filtering and product grid | Fourteen fixture collections across four previews; responsive catalogue and captures passed | Route metadata, links, and 320px reflow passed; fixtures remain illustrative and noindex |
+| `/store/[slug]/product/[productSlug]` | Gallery, thumbnail controls, variants, details, quantity, store-scoped cart | Twelve fixture products and distinct local artwork; gallery/captures reviewed | Variants/gallery/cart persistence passed; axe and 320px checks passed; illustrative offers emit no JSON-LD |
+| `/store/[slug]/cart` | Persistent isolated cart, line totals, quantity editing, removal/undo | Implemented with local `beevo.store-cart.v1.<store-slug>` snapshots and captured states | Store isolation, refresh persistence, reversible removal, and axe passed |
+| `/store/[slug]/checkout` | Validated guest fields, preserved errors/input, pending lock, honest unavailable response | Implemented; disconnected confirmation/error state captured | Validation, idempotency, duplicate-submit prevention, input preservation, noindex, and axe passed |
+| `/store/[slug]/order/[token]` | Private confirmation with reference + high-entropy token and explicit event semantics | Implemented as a private Client Component; real disconnected failure captured | Noindex/private data rules passed; mocked states distinguished saved/opened/sent/confirmed; no live order exists |
+| `/store/[slug]/track` | Private lookup requiring reference and token, non-enumerating failure | Implemented; disconnected failure captured | Invalid/expired/missing credentials share one response; noindex and axe passed |
+
+- Prompt 4 checks: typecheck/lint passed; **23/23 unit tests**; production build passed (**113 static pages**); full Playwright **64 passed + 4 opt-in captures skipped**; storefront regressions **10/10**; opt-in storefront captures **4/4**, producing **84 PNGs** (four previews × seven route types × three viewports).
+- Axe passed all seven storefront route types at **390px and 1440px**. All seven route types passed **320px** horizontal-overflow checks. The short-page flex-footer correction and cart accessible-name correction are included in the final build.
+- Captures are in ignored `qa/screenshots/storefront/`; `manifest.json` lists the exact files. Confirmation screenshots deliberately capture an honest disconnected error, not a simulated receipt.
+- Prompt 6 must replace showcase fixtures and disconnected handlers with durable catalogue/order/tracking backends. No mocked response is live evidence; see `PROMPT6_HANDOFF.md`.
+
 ## Still open before production release
 
 - [ ] Prompt 6 Supabase authentication, verified-email enforcement, durable onboarding/draft persistence, slug uniqueness, and logo storage.

@@ -1,11 +1,13 @@
 # BEEVO frontend release notes
 
 **Acceptance checkpoint:** 20 December 2026 (UTC)  
-**Scope:** Prompt 1 public marketing frontend, Prompt 2 frontend-only seller account/onboarding/payment experience, and the Prompt 3 35-route seller-dashboard frontend. This is not approval to deploy a live account, seller backend, payment, contact, or legal backend.
+**Scope:** Prompt 1 public marketing frontend, Prompt 2 frontend-only seller account/onboarding/payment experience, Prompt 3 35-route seller-dashboard frontend, and Prompt 4 illustrative customer-storefront frontend. This is not approval to deploy a live account, seller/customer backend, payment, WhatsApp handoff, durable contact, or legal backend.
 
 ## Frontend-only boundary
 
-This phase builds the public marketing experience, focused auth/onboarding UI, the Prompt 3 seller dashboard, typed integration boundaries, and explicit unavailable states. It does not implement account creation, verified seller sessions, seller-record persistence, store publishing, durable onboarding persistence, order processing, customer payments, live Razorpay checkout, contact persistence, or transactional email. Those require the Prompt 6 server phase.
+This phase builds the public marketing experience, focused auth/onboarding UI, the Prompt 3 seller dashboard, four clearly illustrative Prompt 4 customer-storefront previews, typed integration boundaries, and explicit unavailable states. It does not implement account creation, verified seller sessions, seller-record persistence, store publishing, durable onboarding persistence, durable catalogue/order/tracking persistence, customer payments, a live WhatsApp handoff, live Razorpay checkout, contact persistence, or transactional email. Those require the Prompt 6 server phase.
+
+The four `/store/*-preview` pages are noindex showcase fixtures using one standard renderer and illustrative local artwork. They are not production catalogue data or seller-owned inventory. Browser cart state is local and store-scoped; it is not a durable order. Real customer order API requests return `503 not_configured`, and no order, payment, WhatsApp message, or seller confirmation is created.
 
 The browser may preserve an onboarding draft locally for refresh/resume and payment retry, but that draft is not a verified account, store, slug reservation, payment, or entitlement. A browser must never send a plan price to a payment endpoint; Prompt 6 must own plan configuration and final amount calculation. Browser callbacks alone cannot activate dashboard access.
 
@@ -36,6 +38,21 @@ The following checks were run against the production build on the local server:
 The browser suite also verifies that the legacy `/use-cases/digital-products` route returns `308` to `/use-cases/small-business`, the contact form never reports durable acceptance without a server, and disconnected auth/onboarding/payment handlers return `503 not_configured`.
 
 **Mock versus real evidence:** Playwright interaction tests mock same-origin API and Checkout responses to exercise pending, success, failure, and reconciliation UI. The real handlers are tested separately and remain disconnected. No mocked response is a production integration result.
+
+## Prompt 4 current acceptance evidence
+
+| Check | Result |
+| --- | --- |
+| TypeScript / ESLint | Passed |
+| Unit/content tests | `npm test` — **23/23 passed** |
+| Production build | Passed; **113 static pages generated** |
+| Full rendered browser QA | **64 passed, 4 opt-in capture tests skipped** |
+| Storefront interaction/privacy/axe QA | **10/10 passed**, including seven route types at 390px/1440px |
+| Storefront responsive QA | All seven route types passed **320px** reflow; footer anchoring on short pages corrected |
+| Storefront visual captures | Opt-in suite **4/4 passed**; **84 full-page PNGs** across four previews × seven route types × three viewports |
+| Dependency audit | `npm audit --omit=dev` — **0 vulnerabilities** |
+
+The four previews are `clothing-preview`, `jewellery-preview`, `home-preview`, and `beauty-preview`. Their products and prices are illustrative snapshots, not server-backed offers. Private confirmation/tracking captures use non-production tokens and show the real disconnected error state. Mocked browser success states are UI evidence only; see `ROUTE_CHECKLIST.md` and ignored `qa/screenshots/storefront/manifest.json`.
 
 ## Prompt 3 current acceptance evidence
 
@@ -68,8 +85,9 @@ The public support email supplied for the contact integration is `tejassutar.bus
 ## Release blockers and paused scope
 
 1. **Prompt 6 Supabase authentication, onboarding, and seller APIs:** verified email enforcement, server sessions, seller ownership/RLS, durable seller records/drafts, slug uniqueness, authenticated media storage, and replacement of the disconnected seller handlers remain unimplemented.
-2. **Prompt 6 Razorpay subscriptions:** server-owned order creation, signature verification, webhooks, reconciliation, and entitlement activation remain unimplemented. No live payment or dashboard activation is claimed.
-3. **Prompt 6 durable contact/email:** `submitContactMessage` currently returns `not_configured`; the form explicitly says the message has not been sent and offers an email alternative. Durable persistence and transactional email remain unimplemented.
+2. **Prompt 6 customer storefront backend:** the four showcased stores/products/collections remain fixtures with `serverBacked: false`; `app/api/store/v1/[...path]/route.ts` remains disconnected. Durable server catalogue data, re-pricing, stock/variant authority, shipping, atomic/idempotent order creation, secure confirmation/tracking tokens, event history, and seller/WhatsApp handoff remain unimplemented.
+3. **Prompt 6 Razorpay subscriptions:** server-owned order creation, signature verification, webhooks, reconciliation, and entitlement activation remain unimplemented. No live payment or dashboard activation is claimed, and Razorpay must not be used for customer product orders.
+4. **Prompt 6 durable contact/email:** `submitContactMessage` currently returns `not_configured`; the form explicitly says the message has not been sent and offers an email alternative. Durable persistence and transactional email remain unimplemented.
 4. **Verified legal operator details:** the fields above must be confirmed before legal publication. Do not infer them from the support email or from a Drive filename/metadata.
 5. **Editorial evidence:** no verified BEEVO article author or publication/update date was supplied. Dates and author attribution are intentionally omitted from guide cards, bylines, Open Graph/JSON-LD, and sitemap timestamps. Supply editorial evidence before adding them.
 6. **Production-only verification:** Search Console verification, production social-preview/Rich Results checks, and 75th-percentile Core Web Vitals field measurements remain deployment tasks. Local rendered tests do not prove production indexing or field performance.
