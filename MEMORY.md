@@ -29,7 +29,7 @@ Do not advertise digital products, downloads, services, hybrid products, marketp
 - `/signup`, `/login` — account destinations required by CTAs/navigation; frontend integration boundaries, never fake account or payment success.
 - `/forgot-password`, `/reset-password`, `/verify-email`, `/auth/callback` — focused recovery/verification routes with non-enumerating copy, safe callback redirects, and no token exposure.
 - `/onboarding`, `/onboarding/payment` — five-step seller draft/setup review and separate fixed-term subscription payment state machine.
-- `/dashboard` — explicit placeholder for verified account/store/subscription data; no protected records or access are fabricated.
+- `/dashboard` and 34 sibling seller routes — Prompt 3 responsive seller workspace with orders, products, categories/discounts, store, insights, account/security/notifications, and subscription screens. Protected records remain backend-dependent; no access or records are fabricated.
 
 ## Shared design system
 
@@ -81,7 +81,7 @@ No verified BEEVO article author or publication/update date was supplied. Do not
 
 ## Research and release notes
 
-See `RESEARCH.md` for source URLs, publishers, dates, access date, decisions, and research limitations. See `ROUTE_CHECKLIST.md` for implementation verification and exact QA outcomes. See `DEPLOYMENT.md` for release blockers, Search Console verification, analytics consent/privacy treatment, and performance budgets. See `PROMPT6_HANDOFF.md` for the typed Supabase/Razorpay integration contract. Prompt 2's frontend is implemented; Prompt 6 durable backend integration, durable contact/email, and verified legal operator details remain release blockers.
+See `RESEARCH.md` for source URLs, publishers, dates, access date, decisions, and research limitations. See `ROUTE_CHECKLIST.md` for implementation verification and exact QA outcomes. See `DEPLOYMENT.md` for release blockers, Search Console verification, analytics consent/privacy treatment, and performance budgets. See `PROMPT3_HANDOFF.md` for the 35-route seller dashboard and current QA. See `PROMPT6_HANDOFF.md` for the typed Supabase/Razorpay integration contract. Prompt 2 and Prompt 3 frontends are implemented; Prompt 6 durable backend integration, durable contact/email, and verified legal operator details remain release blockers.
 
 ## Prompt 2 seller account frontend
 
@@ -92,5 +92,13 @@ See `RESEARCH.md` for source URLs, publishers, dates, access date, decisions, an
 - Slug advancement waits for a current server availability result. Pending, taken, network-error, and unavailable states preserve values and offer retry where appropriate. Final submission must revalidate every step server-side.
 - Payment supports idle/pending, dismissed, failed, verified-success, reconciliation, and unavailable states. Only a matching server-confirmed order/status can grant access. Amount and currency are server-controlled; dismissal/failure preserves the draft and plan.
 - Success UI requires explicit confirmation fields. Incomplete successful-looking responses are errors. Callback redirects do not forward reset/verification credentials.
-- Current QA: lint/typecheck passed; unit tests **11/11**; production build generated **50 static pages**; full Playwright **44/44**; auth/onboarding **18/18**; payment **8/8**; disconnected API/callback boundaries **2/2**; axe checked **31 mobile routes and 14 representative desktop routes**; **186 screenshots** captured at 390px, 768px, and 1440px.
+- Prompt 2 historical QA: lint/typecheck passed; unit tests **11/11**; production build generated **50 static pages**; full Playwright **44/44**; auth/onboarding **18/18**; payment **8/8**; disconnected API/callback boundaries **2/2**; axe checked **31 mobile routes and 14 representative desktop routes**; **186 screenshots** captured at 390px, 768px, and 1440px.
 - Browser interaction tests use mocked same-origin responses only for UI coverage. Real disconnected handlers return `503 not_configured`; Supabase and Razorpay remain unconnected. Prompt 6 implementation notes are in `PROMPT6_HANDOFF.md`.
+
+## Prompt 3 seller dashboard — current checkpoint
+
+- Implemented **35 dashboard routes and 35 route-level loading files**, with a canonical map in `lib/seller/routes.ts` and detailed handoff in `PROMPT3_HANDOFF.md`.
+- Current verification: typecheck and lint passed; unit tests **15/15**; production build passed; full Playwright **54/54**; production dependency audit **0 vulnerabilities**.
+- Dashboard QA covers **35/35** routes at 320px, **35 mobile + 7 representative desktop** axe checks, and **105 full-page + 105 viewport** captures at mobile/tablet/desktop. Selected full-size captures were reviewed after the final changes.
+- Added regression coverage for incomplete mutation confirmations, bounded discount targets/usage limits, confirmed order-status refresh, and exclusion of local logo URLs from save payloads.
+- Seller APIs still return `503 not_configured`; no live seller records, payment, WhatsApp delivery, or entitlement is claimed. Prompt 6 implementation notes remain in `PROMPT6_HANDOFF.md`.

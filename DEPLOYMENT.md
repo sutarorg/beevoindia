@@ -1,17 +1,17 @@
 # BEEVO frontend release notes
 
 **Acceptance checkpoint:** 20 December 2026 (UTC)  
-**Scope:** Prompt 1 public marketing frontend plus the Prompt 2 frontend-only seller account, onboarding, and subscription-payment experience. This is not approval to deploy a live account, payment, contact, or legal backend.
+**Scope:** Prompt 1 public marketing frontend, Prompt 2 frontend-only seller account/onboarding/payment experience, and the Prompt 3 35-route seller-dashboard frontend. This is not approval to deploy a live account, seller backend, payment, contact, or legal backend.
 
 ## Frontend-only boundary
 
-This phase builds the public marketing experience, focused auth/onboarding UI, typed integration boundaries, and explicit unavailable states. It does not implement account creation, verified seller sessions, store publishing, durable onboarding persistence, order processing, customer payments, live Razorpay checkout, contact persistence, or transactional email. Those require the Prompt 6 server phase.
+This phase builds the public marketing experience, focused auth/onboarding UI, the Prompt 3 seller dashboard, typed integration boundaries, and explicit unavailable states. It does not implement account creation, verified seller sessions, seller-record persistence, store publishing, durable onboarding persistence, order processing, customer payments, live Razorpay checkout, contact persistence, or transactional email. Those require the Prompt 6 server phase.
 
 The browser may preserve an onboarding draft locally for refresh/resume and payment retry, but that draft is not a verified account, store, slug reservation, payment, or entitlement. A browser must never send a plan price to a payment endpoint; Prompt 6 must own plan configuration and final amount calculation. Browser callbacks alone cannot activate dashboard access.
 
 See `PROMPT6_HANDOFF.md` for the detailed Supabase, onboarding, Razorpay, and release contracts.
 
-## Current acceptance evidence
+## Prompt 1–2 historical acceptance evidence
 
 The following checks were run against the production build on the local server:
 
@@ -37,6 +37,22 @@ The browser suite also verifies that the legacy `/use-cases/digital-products` ro
 
 **Mock versus real evidence:** Playwright interaction tests mock same-origin API and Checkout responses to exercise pending, success, failure, and reconciliation UI. The real handlers are tested separately and remain disconnected. No mocked response is a production integration result.
 
+## Prompt 3 current acceptance evidence
+
+| Check | Result |
+| --- | --- |
+| TypeScript / ESLint | Passed |
+| Unit/content tests | `npm test` — **15/15 passed** |
+| Production build | Passed; **35 seller-dashboard routes and 35 loading files** generated |
+| Full rendered browser QA | **54/54 passed** against the production build |
+| Dashboard route/layout QA | **35/35** routes have one H1 and no 320px overflow |
+| Dashboard accessibility | Axe passed **35 mobile + 7 representative desktop** routes; public axe coverage also passed |
+| Seller regressions | **4/4 passed** for incomplete confirmations, bounded discounts, order-status refresh, and local-media URL exclusion |
+| Dashboard visual captures | **105 full-page + 105 viewport JPEGs** across mobile/tablet/desktop; selected full-size review completed |
+| Dependency audit | `npm audit --omit=dev` — **0 vulnerabilities** |
+
+The complete route inventory and implementation boundaries are in `PROMPT3_HANDOFF.md`. Seller APIs still return `503 not_configured`; mocked UI responses are not live Supabase, Razorpay, WhatsApp, or seller-record evidence.
+
 ## Verified operator details required before legal release
 
 The following legally relevant operator details are not present in the supplied product brief and must be derived from verified project/configuration records, not guessed:
@@ -51,14 +67,14 @@ The public support email supplied for the contact integration is `tejassutar.bus
 
 ## Release blockers and paused scope
 
-1. **Prompt 6 Supabase authentication and onboarding:** verified email enforcement, server sessions, seller ownership/RLS, durable drafts, slug uniqueness, and authenticated logo storage remain unimplemented.
+1. **Prompt 6 Supabase authentication, onboarding, and seller APIs:** verified email enforcement, server sessions, seller ownership/RLS, durable seller records/drafts, slug uniqueness, authenticated media storage, and replacement of the disconnected seller handlers remain unimplemented.
 2. **Prompt 6 Razorpay subscriptions:** server-owned order creation, signature verification, webhooks, reconciliation, and entitlement activation remain unimplemented. No live payment or dashboard activation is claimed.
 3. **Prompt 6 durable contact/email:** `submitContactMessage` currently returns `not_configured`; the form explicitly says the message has not been sent and offers an email alternative. Durable persistence and transactional email remain unimplemented.
 4. **Verified legal operator details:** the fields above must be confirmed before legal publication. Do not infer them from the support email or from a Drive filename/metadata.
 5. **Editorial evidence:** no verified BEEVO article author or publication/update date was supplied. Dates and author attribution are intentionally omitted from guide cards, bylines, Open Graph/JSON-LD, and sitemap timestamps. Supply editorial evidence before adding them.
 6. **Production-only verification:** Search Console verification, production social-preview/Rich Results checks, and 75th-percentile Core Web Vitals field measurements remain deployment tasks. Local rendered tests do not prove production indexing or field performance.
 
-Prompt 2's frontend is complete for this phase, but it is not a live account or payment deployment.
+Prompt 2 and Prompt 3 frontends are complete for this phase, but they are not live account, seller-backend, or payment deployments.
 
 ## Indian legal research status
 
