@@ -27,6 +27,9 @@ Do not advertise digital products, downloads, services, hybrid products, marketp
 - `/contact` — validated contact form with an honest frontend-only not-sent state until Prompt 6 supplies durable server acceptance.
 - `/terms`, `/privacy`, `/refund-policy`, `/acceptable-use` — full customer-facing documents with numbered sections and active-section contents.
 - `/signup`, `/login` — account destinations required by CTAs/navigation; frontend integration boundaries, never fake account or payment success.
+- `/forgot-password`, `/reset-password`, `/verify-email`, `/auth/callback` — focused recovery/verification routes with non-enumerating copy, safe callback redirects, and no token exposure.
+- `/onboarding`, `/onboarding/payment` — five-step seller draft/setup review and separate fixed-term subscription payment state machine.
+- `/dashboard` — explicit placeholder for verified account/store/subscription data; no protected records or access are fabricated.
 
 ## Shared design system
 
@@ -78,4 +81,16 @@ No verified BEEVO article author or publication/update date was supplied. Do not
 
 ## Research and release notes
 
-See `RESEARCH.md` for source URLs, publishers, dates, access date, decisions, and research limitations. See `ROUTE_CHECKLIST.md` for implementation verification and exact QA outcomes. See `DEPLOYMENT.md` for release blockers, Search Console verification, analytics consent/privacy treatment, and performance budgets. Prompt 2 remains paused; Prompt 6 durable contact/email and verified legal operator details remain release blockers.
+See `RESEARCH.md` for source URLs, publishers, dates, access date, decisions, and research limitations. See `ROUTE_CHECKLIST.md` for implementation verification and exact QA outcomes. See `DEPLOYMENT.md` for release blockers, Search Console verification, analytics consent/privacy treatment, and performance budgets. See `PROMPT6_HANDOFF.md` for the typed Supabase/Razorpay integration contract. Prompt 2's frontend is implemented; Prompt 6 durable backend integration, durable contact/email, and verified legal operator details remain release blockers.
+
+## Prompt 2 seller account frontend
+
+- The focused routes use the existing Plus Jakarta Sans and Prompt 1 forest/lime tokens. Marketing chrome is hidden on focused routes; mobile shows the form before lightweight editorial decoration.
+- Signup requires only email, one password, and Terms/Privacy acknowledgement. Recovery requests are non-enumerating. Only validated same-origin internal `next` destinations are accepted, and login's final destination comes from the account resolver rather than client state.
+- Onboarding has five focused steps: business/category/contact name; store identity with editable server-checked slug and optional description/logo; +91 WhatsApp-first contact details; optional physical product with INR price; and fixed plan intent. A setup summary precedes the separate payment view.
+- Drafts use `beevo.onboarding.draft.v1` in browser local storage for refresh/resume and payment retry. Secure sync is unavailable until Prompt 6; local drafts never prove account, store, slug, payment, or access success.
+- Slug advancement waits for a current server availability result. Pending, taken, network-error, and unavailable states preserve values and offer retry where appropriate. Final submission must revalidate every step server-side.
+- Payment supports idle/pending, dismissed, failed, verified-success, reconciliation, and unavailable states. Only a matching server-confirmed order/status can grant access. Amount and currency are server-controlled; dismissal/failure preserves the draft and plan.
+- Success UI requires explicit confirmation fields. Incomplete successful-looking responses are errors. Callback redirects do not forward reset/verification credentials.
+- Current QA: lint/typecheck passed; unit tests **11/11**; production build generated **50 static pages**; full Playwright **44/44**; auth/onboarding **18/18**; payment **8/8**; disconnected API/callback boundaries **2/2**; axe checked **31 mobile routes and 14 representative desktop routes**; **186 screenshots** captured at 390px, 768px, and 1440px.
+- Browser interaction tests use mocked same-origin responses only for UI coverage. Real disconnected handlers return `503 not_configured`; Supabase and Razorpay remain unconnected. Prompt 6 implementation notes are in `PROMPT6_HANDOFF.md`.
