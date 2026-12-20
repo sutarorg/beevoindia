@@ -2,9 +2,9 @@
 
 **Date:** 20 December 2026 (UTC)
 
-**Current phase:** frontend-only seller account, onboarding, subscription-payment, and 35-route seller-dashboard experience.
+**Current phase:** frontend-only seller account, onboarding, subscription-payment, 35-route seller dashboard, and four illustrative customer-storefront previews.
 
-**Integration status:** Supabase and Razorpay are not connected. The same-origin auth, onboarding, and seller API handlers deliberately return `503` with `code: "not_configured"`; no real account, email, store, slug, seller record, payment, or entitlement is created.
+**Integration status:** Supabase and Razorpay are not connected. The same-origin auth, onboarding, seller, and customer-order API handlers deliberately return `503` with `code: "not_configured"`; no real account, email, store, slug, seller record, customer order, payment, WhatsApp message, or entitlement is created.
 
 ## 1. Non-negotiable product boundaries
 
@@ -23,6 +23,9 @@
 - Razorpay is only for BEEVO seller subscriptions. It must never be used for seller-customer product checkout.
 - The browser sends only a plan id when creating a subscription order. The server owns the plan lookup, amount, currency, order creation, signature verification, payment status, and entitlement.
 - A browser callback is never proof of payment or access. Dashboard activation requires a confirmed server result.
+- Customer stores sell physical products through guest order requests. Prompt 6 must re-price products, variants, quantities, discounts, and shipping on the server. Browser snapshots, prices, stock, and totals are never authoritative.
+- Customer product orders never use Razorpay or any customer payment collection in this scope. Razorpay is only for the fixed seller subscriptions above.
+- “Order request saved,” “WhatsApp opened,” “message sent,” and “seller confirmed” are separate states. Opening WhatsApp cannot claim a message was sent, delivered, or read. Order/tracking responses must never disclose customer PII or permit enumeration.
 
 ## 2. Frontend files and contracts
 
@@ -35,7 +38,10 @@
 | Onboarding integration | `lib/integrations/onboarding.ts` | Draft, slug, setup submission, order, verification, and status boundaries. |
 | Checkout adapter | `lib/integrations/razorpay.ts` | Opens Checkout only when the official `window.Razorpay` adapter is supplied; never handles a secret. |
 | UI | `components/auth/`, `components/onboarding/` | Accessible forms, five-step wizard, summary, and separate payment states. |
-| Same-origin handlers | `app/api/auth/**`, `app/api/onboarding/**`, `app/api/seller/**`, `app/auth/callback/route.ts` | Explicit unavailable responses and safe callback redirects until Prompt 6 replaces them. |
+| Same-origin handlers | `app/api/auth/**`, `app/api/onboarding/**`, `app/api/seller/**`, `app/api/store/v1/**`, `app/auth/callback/route.ts` | Explicit unavailable responses and safe callback redirects until Prompt 6 replaces them. |
+| Store contracts | `lib/store/contracts.ts`, `lib/store/showcase.ts`, `lib/store/validation.ts` | Typed store/product/cart/order models, explicitly non-server-backed fixtures, and shared validation. |
+| Store browser integration | `lib/store/cart.ts`, `lib/store/client.ts`, `lib/store/format.ts`, `lib/store/structured-data.ts` | Store-scoped local cart, same-origin JSON transport, INR formatting, and conservative JSON-LD rules. |
+| Store UI | `components/store/`, `app/store/**`, `app/store.css` | Seven route types, shared catalogue/gallery/variant renderer, guest checkout, private confirmation/tracking, and responsive presentation. |
 | Seller dashboard | `lib/seller/**`, `components/dashboard/**`, `app/dashboard/**` | Typed seller contracts, same-origin transport, 35 routes/loading states, responsive seller workspace, and explicit unavailable states; see `PROMPT3_HANDOFF.md`. |
 
 The frontend requires explicit success fields before displaying confirmation. Incomplete successful-looking responses are treated as errors. Login uses the account resolver's destination; a client-supplied `next` is only a request hint and is never the final fallback.
@@ -77,7 +83,25 @@ Server-side validation must cover business name, physical-product category, cont
 6. Configure signed webhooks for asynchronous payment confirmation. Use idempotent webhook/API reconciliation and do not create a duplicate order or charge while status is unknown.
 7. Preserve the store draft and selected plan on dismissal, failure, pending, unavailable Checkout, and reconciliation. Cancellation never grants access. Manual renewal remains a separate server workflow.
 
-## 6. Verification and release checklist
+## 6. Prompt 4 customer-store backend contract
+
+The four existing `/store/*-preview` pages are deliberately labelled illustrative fixtures with `serverBacked: false`; do not deploy them as real stores or index them. Prompt 6 must supply authenticated seller-owned physical-product stores and a production public catalogue using the same seven route types. Public catalogue pages may be server-rendered, but private confirmation/tracking routes must remain `noindex, nofollow` and must not expose customer metadata or Product/Offer JSON-LD.
+
+All same-origin customer handlers currently return `503 not_configured` with `Cache-Control: no-store`. Replace them only after the server implementation exists. Use database constraints and idempotency—not local storage—as the durable source of truth.
+
+| Endpoint | Prompt 6 required behavior |
+| --- | --- |
+| `GET /api/store/v1/stores/:slug/products/:productId` | Return the active public product, its variants, and server-owned INR prices/availability. Invalid, inactive, or missing records must not reveal draft/private seller data. |
+| `POST /api/store/v1/stores/:slug/checkout-intents` | Guest request with `{ items: [{ productId, variantId, quantity }], customer }` and `Idempotency-Key`. Authenticate nothing as a requirement for guest ordering, but validate every field server-side; ignore browser prices/totals/shipping/payment fields; re-price authoritative product/variant/quantity data; calculate any supported shipping on the server; atomically persist the order and a `request_saved` event; return a new `PublicOrder` plus high-entropy `accessToken`. Use an atomic unique constraint to make retries with the same key and payload return the original result without creating a duplicate. |
+| `GET /api/store/v1/stores/:slug/orders/:reference?token=...` | Require both reference and a high-entropy private token; look up using a blinded/indexed token hash rather than raw tokens where practical. Compare tokens with a timing-safe server method. Invalid, expired, unauthorized, and not-found outcomes must share the frontend’s generic non-enumerating response. Never log raw tokens or include customer fields in error responses. |
+| `POST /api/store/v1/stores/:slug/orders/:reference/track` | Accept reference plus token in the request body (never URL/query), apply the same authorization and generic failure behavior, and return only the public order/event state needed by tracking. Rate-limit lookup attempts. |
+| WhatsApp handoff | Generate only a server-issued `https://wa.me/<seller-number>` URL with no customer data in query or fragment. The browser may open that URL, but the saved request remains separate from WhatsApp. Opening does not prove sending/delivery/reading; record any actual message/handoff event only from confirmed provider data. |
+
+`PublicOrder` and `CheckoutIntentResponse` must match `lib/store/contracts.ts`: INR currency, sanitized store-scoped items/events, seller-confirmation shipping state, validated chronological event types, and a final status event consistent with the returned status. Do not persist or return customer contact/address fields in `PublicOrder`; keep those only in the authorized durable order record. Use cryptographically random access tokens (`STORE_TOKEN_PATTERN`) with no credentials in URLs other than the explicitly private confirmation path, and sanitize/revalidate every response before displaying success.
+
+Prompt 6 must also define seller-side order read/update APIs with verified seller ownership, RLS, server status transitions, durable event history, and seller-confirmed shipping. Status transitions cannot be forged by a guest response. Unknown shipping must remain “seller will confirm,” never ₹0 or an invented delivery date.
+
+## 7. Verification and release checklist
 
 - [ ] Connect Supabase with secure server-only configuration and verified redirect allowlists.
 - [ ] Enforce email verification, seller ownership, RLS, and one-store constraints on every protected operation.
@@ -85,6 +109,9 @@ Server-side validation must cover business name, physical-product category, cont
 - [ ] Connect Razorpay with server-owned amounts, signature verification, webhooks, and reconciliation.
 - [ ] Test real Supabase and Razorpay success, error, cancellation, refresh, and retry paths. Browser mocks are not production evidence.
 - [ ] Confirm no token, password, secret, or payment credential appears in logs, URLs, screenshots, or client state.
+- [ ] Implement durable physical-product customer orders with server re-pricing, idempotency, private confirmation/tracking tokens, event history, and seller-owned status transitions.
+- [ ] Replace the four noindex showcase fixtures with authenticated seller-owned production catalogues; preserve `serverBacked: false` until real records exist.
+- [ ] Implement an honest seller/WhatsApp handoff without claiming message sending, delivery, or reading from a browser open action.
 - [ ] Complete durable contact persistence and transactional email.
 - [ ] Confirm legal operator identity, addresses, tax/grievance details, and applicable timelines before legal publication.
 - [ ] Run lint, TypeScript, unit tests, production build, Playwright, axe, and responsive checks against the integrated build.
@@ -106,6 +133,18 @@ Google Drive is enabled in the latest connected-app note, but no new Drive file 
 - Screenshots — **186 JPEGs** under ignored `qa/screenshots/`: 31 routes × 390px, 768px, and 1440px × viewport/full-page.
 
 Browser interaction tests use mocked same-origin responses to exercise UI states. The separate real-handler tests verify that disconnected endpoints return `503 not_configured`. Neither form of testing connects Supabase or Razorpay.
+
+## 9. Prompt 4 current frontend QA
+
+- `npm run typecheck` and `npm run lint` — passed.
+- `npm test` — **23/23 passed**.
+- `npm run build` — passed; **113 static pages generated**.
+- Full Playwright suite — **64 passed, 4 opt-in capture tests skipped**.
+- Storefront regressions — **10/10 passed**, including gallery/variants/cart, validation/preserved input, unchanged-retry idempotency, duplicate-submit lock, distinct saved/opened/sent/confirmed copy, non-enumerating tracking, noindex/private metadata, 320px reflow, disconnected real handlers, and axe across seven route types at 390px/1440px.
+- Storefront visual captures — opt-in suite **4/4 passed**; **84 full-page PNGs** across four previews × seven route types × mobile/tablet/desktop. See `qa/screenshots/storefront/manifest.json` (ignored QA artifacts).
+- `npm audit --omit=dev` — **0 vulnerabilities**.
+
+All four previews remain unmistakably illustrative and `noindex`; their cart/checkout interactions do not create orders. Confirmation captures intentionally show disconnected errors. Mocked browser success states are UI tests only, never live catalogue, inventory, payment, WhatsApp, Supabase, or seller-confirmation evidence.
 
 See `ROUTE_CHECKLIST.md` for route-level evidence, `DEPLOYMENT.md` for release blockers, and `RESEARCH.md` for source notes.
 
