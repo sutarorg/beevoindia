@@ -1,11 +1,15 @@
 # BEEVO frontend release notes
 
 **Acceptance checkpoint:** 20 December 2026 (UTC)  
-**Scope:** public marketing frontend and its rendered QA. This is not approval to deploy the account, payment, contact, or legal backend.
+**Scope:** Prompt 1 public marketing frontend plus the Prompt 2 frontend-only seller account, onboarding, and subscription-payment experience. This is not approval to deploy a live account, payment, contact, or legal backend.
 
 ## Frontend-only boundary
 
-This phase builds the public marketing experience and typed integration boundaries. It does not implement account creation, store publishing, order processing, customer payments, Razorpay checkout, contact persistence, or transactional email. Those require the later server phase. A browser must never send a plan price to a payment endpoint; Prompt 6 must own plan configuration and final amount calculation.
+This phase builds the public marketing experience, focused auth/onboarding UI, typed integration boundaries, and explicit unavailable states. It does not implement account creation, verified seller sessions, store publishing, durable onboarding persistence, order processing, customer payments, live Razorpay checkout, contact persistence, or transactional email. Those require the Prompt 6 server phase.
+
+The browser may preserve an onboarding draft locally for refresh/resume and payment retry, but that draft is not a verified account, store, slug reservation, payment, or entitlement. A browser must never send a plan price to a payment endpoint; Prompt 6 must own plan configuration and final amount calculation. Browser callbacks alone cannot activate dashboard access.
+
+See `PROMPT6_HANDOFF.md` for the detailed Supabase, onboarding, Razorpay, and release contracts.
 
 ## Current acceptance evidence
 
@@ -15,18 +19,23 @@ The following checks were run against the production build on the local server:
 | --- | --- | --- |
 | TypeScript | `npm run typecheck` | Passed |
 | ESLint | `npm run lint` | Passed |
-| Content/unit tests | `npm test` | **6/6 passed** |
-| Production build | `npm run build` | Passed; **30 prerendered pages** |
-| Rendered browser QA | `CHROMIUM_PATH=/tmp/chromium LD_LIBRARY_PATH=/tmp/al2023/lib npx playwright test` | **16/16 passed** |
-| Accessibility | Two axe tests covering 25 mobile routes and seven representative desktop templates | No automated WCAG A/AA violations in the run; manual review is still required for a complete accessibility assessment |
-| Responsive interactions | Mobile/desktop navigation, Resources dropdown, Escape/focus return, skip link, FAQ, blog filters, contact validation, legal TOC, internal links | Passed |
-| Small-screen layout | Every public route checked at 320px for one H1 and no horizontal overflow | Passed |
+| Content/unit tests | `npm test` | **11/11 passed** |
+| Production build | `npm run build` | Passed; **50 static pages generated** |
+| Rendered browser QA | `CHROMIUM_PATH=/tmp/chromium LD_LIBRARY_PATH=/tmp/al2023/lib npx playwright test` | **44/44 passed** |
+| Auth/onboarding browser QA | `npx playwright test tests/e2e/auth-onboarding.spec.ts` | **18/18 passed** |
+| Payment browser QA | `npx playwright test tests/e2e/payment.spec.ts` | **8/8 passed** |
+| Disconnected API/callback QA | `npx playwright test tests/e2e/integration-boundaries.spec.ts` | **2/2 passed** |
+| Accessibility | Axe tests covering **31 mobile routes and 14 representative desktop routes** | No automated WCAG A/AA violations in the run; manual review is still required for a complete accessibility assessment |
+| Responsive interactions | Marketing navigation, auth validation/reveal/cooldown, safe `next`, onboarding Back/refresh/slug retry, payment dismissal/failure/retry | Passed with mocked same-origin test responses where a backend state is needed |
+| Small-screen layout | Every rendered route checked at 320px for one H1 and no horizontal overflow | **31/31 routes passed** |
 | Metadata and SEO | Canonical/OG/Twitter tags, social-image resolution, sitemap, robots, article JSON-LD | **3/3 metadata tests passed** |
-| Visual captures | 25 routes × 3 viewports × viewport/full-page captures | **150 JPEGs** in ignored `qa/screenshots/`; representative mobile, tablet, and desktop visual review completed |
+| Visual captures | 31 routes × 3 viewports × viewport/full-page captures | **186 JPEGs** in ignored `qa/screenshots/`; representative mobile, tablet, and desktop visual review completed |
 | Social assets | `sharp` metadata check | **11 social WebP assets verified at 1200×630** |
 | Dependency audit | `npm audit --omit=dev` | **0 vulnerabilities** after aligning `sharp` to `0.35.6` |
 
-The browser suite also verifies that the legacy `/use-cases/digital-products` route returns `308` to `/use-cases/small-business`, and that the contact form never reports durable acceptance without a server.
+The browser suite also verifies that the legacy `/use-cases/digital-products` route returns `308` to `/use-cases/small-business`, the contact form never reports durable acceptance without a server, and disconnected auth/onboarding/payment handlers return `503 not_configured`.
+
+**Mock versus real evidence:** Playwright interaction tests mock same-origin API and Checkout responses to exercise pending, success, failure, and reconciliation UI. The real handlers are tested separately and remain disconnected. No mocked response is a production integration result.
 
 ## Verified operator details required before legal release
 
@@ -42,11 +51,14 @@ The public support email supplied for the contact integration is `tejassutar.bus
 
 ## Release blockers and paused scope
 
-1. **Prompt 6 durable contact/email:** `submitContactMessage` currently returns `not_configured`; the form explicitly says the message has not been sent and offers an email alternative. Durable persistence, transactional email, account eligibility, and server-owned plan/payment configuration remain unimplemented.
-2. **Verified legal operator details:** the fields above must be confirmed before legal publication. Do not infer them from the support email or from a Drive filename/metadata.
-3. **Editorial evidence:** no verified BEEVO article author or publication/update date was supplied. Dates and author attribution are intentionally omitted from guide cards, bylines, Open Graph/JSON-LD, and sitemap timestamps. Supply editorial evidence before adding them.
-4. **Prompt 2 remains paused.** It is not part of this acceptance pass and was not worked on.
-5. **Production-only verification:** Search Console verification, production social-preview/Rich Results checks, and 75th-percentile Core Web Vitals field measurements remain deployment tasks. Local rendered tests do not prove production indexing or field performance.
+1. **Prompt 6 Supabase authentication and onboarding:** verified email enforcement, server sessions, seller ownership/RLS, durable drafts, slug uniqueness, and authenticated logo storage remain unimplemented.
+2. **Prompt 6 Razorpay subscriptions:** server-owned order creation, signature verification, webhooks, reconciliation, and entitlement activation remain unimplemented. No live payment or dashboard activation is claimed.
+3. **Prompt 6 durable contact/email:** `submitContactMessage` currently returns `not_configured`; the form explicitly says the message has not been sent and offers an email alternative. Durable persistence and transactional email remain unimplemented.
+4. **Verified legal operator details:** the fields above must be confirmed before legal publication. Do not infer them from the support email or from a Drive filename/metadata.
+5. **Editorial evidence:** no verified BEEVO article author or publication/update date was supplied. Dates and author attribution are intentionally omitted from guide cards, bylines, Open Graph/JSON-LD, and sitemap timestamps. Supply editorial evidence before adding them.
+6. **Production-only verification:** Search Console verification, production social-preview/Rich Results checks, and 75th-percentile Core Web Vitals field measurements remain deployment tasks. Local rendered tests do not prove production indexing or field performance.
+
+Prompt 2's frontend is complete for this phase, but it is not a live account or payment deployment.
 
 ## Indian legal research status
 
@@ -72,4 +84,4 @@ The sandbox browser could not use the default Playwright CDN download. The succe
 
 ## Release decision
 
-The current public frontend acceptance checks are green. **Production release remains blocked by Prompt 6 durable contact/email and verified legal operator details.** Do not describe account creation, Razorpay checkout, customer-order payment collection, or durable contact delivery as live capabilities.
+The current public and focused frontend acceptance checks are green. **Production release remains blocked by Prompt 6 Supabase/Razorpay integration, durable contact/email, and verified legal operator details.** Do not describe account creation, Razorpay checkout, customer-order payment collection, durable contact delivery, or seller dashboard activation as live capabilities.

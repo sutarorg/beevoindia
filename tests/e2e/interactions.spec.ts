@@ -7,6 +7,8 @@ const publicRoutes = [
   "/blog/stock-and-variants-for-small-catalogues", "/blog/launch-your-first-online-store",
   "/blog/pricing-physical-products-in-india", "/blog/catalogue-copy-that-helps-customers-choose",
   "/faq", "/contact", "/terms", "/privacy", "/refund-policy", "/acceptable-use", "/signup", "/login",
+  "/forgot-password", "/reset-password?state=expired", "/verify-email?state=missing", "/onboarding",
+  "/onboarding/payment", "/dashboard",
 ];
 
 test("mobile navigation opens, closes with Escape, and reaches a real route", async ({ page }) => {
@@ -101,7 +103,7 @@ test("legacy digital-products route is a permanent redirect", async ({ request }
   expect(response.headers().location).toBe("/use-cases/small-business");
 });
 
-test("all public routes have one H1 and no horizontal overflow at 320px", async ({ page }) => {
+test("all rendered routes have one H1 and no horizontal overflow at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   for (const route of publicRoutes) {
     await page.goto(route);

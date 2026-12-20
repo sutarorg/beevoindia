@@ -8,6 +8,8 @@ const routes = [
   "/blog/stock-and-variants-for-small-catalogues", "/blog/launch-your-first-online-store",
   "/blog/pricing-physical-products-in-india", "/blog/catalogue-copy-that-helps-customers-choose",
   "/faq", "/contact", "/terms", "/privacy", "/refund-policy", "/acceptable-use", "/signup", "/login",
+  "/forgot-password", "/reset-password?state=expired", "/verify-email?state=missing", "/onboarding",
+  "/onboarding/payment", "/dashboard",
 ];
 
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -39,7 +41,11 @@ test("WCAG A/AA automated checks pass on representative desktop templates", asyn
   testInfo.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const failures: unknown[] = [];
-  for (const route of ["/", "/pricing", "/use-cases/clothes", "/blog", "/contact", "/terms", "/signup"]) {
+  for (const route of [
+    "/", "/pricing", "/use-cases/clothes", "/blog", "/contact", "/terms", "/signup", "/login",
+    "/forgot-password", "/reset-password?state=expired", "/verify-email?state=missing", "/onboarding",
+    "/onboarding/payment", "/dashboard",
+  ]) {
     await page.goto(route);
     const results = await new AxeBuilder({ page }).withTags(tags).analyze();
     if (results.violations.length > 0) {

@@ -1,15 +1,24 @@
 import type { Metadata } from "next";
-import { AccountAccess } from "@/components/account-access";
-import { Breadcrumbs } from "@/components/ui";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { SignupForm } from "@/components/auth/signup-form";
 import { pageMetadata } from "@/lib/metadata";
 
 const base = pageMetadata({
-  title: "Start selling with BEEVO",
-  description: "Begin the BEEVO account and independent-store setup journey for your physical products.",
+  title: "Create your seller account",
+  description: "Create a BEEVO seller account, verify your email, and begin one independent physical-product store.",
   path: "/signup",
 });
 export const metadata: Metadata = { ...base, robots: { index: false, follow: false } };
 
 export default function SignupPage() {
-  return <><Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Start selling" }]} /><AccountAccess mode="signup" /></>;
+  return (
+    <AuthShell
+      variant="signup"
+      eyebrow="Seller signup"
+      title="Create your seller account"
+      description="Verify your email next, then set up one independent store and choose a fixed paid term."
+    >
+      <SignupForm />
+    </AuthShell>
+  );
 }

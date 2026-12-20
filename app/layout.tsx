@@ -7,8 +7,8 @@ import "@fontsource/plus-jakarta-sans/800.css";
 import "./globals.css";
 import "./design-system.css";
 import "./secondary-pages.css";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
+import "./auth.css";
+import { ConditionalSiteHeader, ConditionalSiteFooter } from "@/components/site-chrome";
 import { defaultSocialImage } from "@/lib/metadata";
 import { SITE } from "@/lib/site";
 
@@ -50,9 +50,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <a className="skip-link" href="#main-content">Skip to main content</a>
-        <SiteHeader />
+        <ConditionalSiteHeader />
         <main id="main-content" tabIndex={-1}>{children}</main>
-        <SiteFooter />
+        <ConditionalSiteFooter />
       </body>
     </html>
   );

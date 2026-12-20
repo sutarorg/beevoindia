@@ -1,0 +1,109 @@
+# Prompt 6 integration handoff
+
+**Date:** 20 December 2026 (UTC)
+
+**Current phase:** frontend-only seller account, onboarding, and subscription-payment experience.
+
+**Integration status:** Supabase and Razorpay are not connected. The same-origin API handlers deliberately return `503` with `code: "not_configured"`; no real account, email, store, slug, payment, or entitlement is created.
+
+## 1. Non-negotiable product boundaries
+
+- One verified seller account owns exactly one independent physical-product store.
+- Email verification is required before onboarding and protected seller/admin access. Prompt 6 must enforce this on the server, not merely in browser copy.
+- Signup collects only email, one password, and Terms/Privacy acknowledgement. Do not add social-login requirements, password confirmation, business details, or a forced newsletter.
+- There is no free plan or trial. The fixed terms are:
+
+| Plan id | Term | INR amount | Razorpay amount (paise) |
+| --- | --- | ---: | ---: |
+| `month` | 1 month | ₹299 | 29900 |
+| `quarter` | 3 months | ₹799 | 79900 |
+| `year` | 12 months | ₹2,499 | 249900 |
+
+- Every plan has identical features. Renewal is manual; do not describe automatic recurring billing.
+- Razorpay is only for BEEVO seller subscriptions. It must never be used for seller-customer product checkout.
+- The browser sends only a plan id when creating a subscription order. The server owns the plan lookup, amount, currency, order creation, signature verification, payment status, and entitlement.
+- A browser callback is never proof of payment or access. Dashboard activation requires a confirmed server result.
+
+## 2. Frontend files and contracts
+
+| Area | Files | Current responsibility |
+| --- | --- | --- |
+| Typed contracts | `lib/auth/contracts.ts` | Auth, onboarding draft, slug, order, callback, payment-status, and failure-code types. |
+| Safe navigation | `lib/auth/safe-next.ts`, `lib/auth/ui.ts` | Same-origin internal `next` validation and error-focus helpers. |
+| Validation and drafts | `lib/auth/validation.ts`, `lib/auth/draft.ts` | Field validation, slug/phone/INR rules, browser draft persistence, and verification-email handoff storage. |
+| Auth integration | `lib/integrations/account.ts`, `lib/integrations/http.ts` | Same-origin JSON requests with `credentials: "same-origin"`; no credentials in URLs. |
+| Onboarding integration | `lib/integrations/onboarding.ts` | Draft, slug, setup submission, order, verification, and status boundaries. |
+| Checkout adapter | `lib/integrations/razorpay.ts` | Opens Checkout only when the official `window.Razorpay` adapter is supplied; never handles a secret. |
+| UI | `components/auth/`, `components/onboarding/` | Accessible forms, five-step wizard, summary, and separate payment states. |
+| Same-origin handlers | `app/api/auth/**`, `app/api/onboarding/**`, `app/auth/callback/route.ts` | Explicit unavailable responses and safe callback redirects until Prompt 6 replaces them. |
+
+The frontend requires explicit success fields before displaying confirmation. Incomplete successful-looking responses are treated as errors. Login uses the account resolver's destination; a client-supplied `next` is only a request hint and is never the final fallback.
+
+## 3. Supabase work for Prompt 6
+
+1. Add the official Supabase SSR/client dependencies in the server phase. Keep service-role credentials and secrets in the deployment secret manager; never commit them or place them in browser code.
+2. Create a per-request server client with cookie handling compatible with Next.js 16 App Router. Refresh optimistic session state in Next.js 16 Proxy where appropriate. Server Components cannot write cookies; use Route Handlers or Server Actions for cookie writes.
+3. Use verified server-side user/claims APIs rather than trusting a browser-provided session. Apply row-level security and explicit authorization checks so one account cannot create or read another seller's store.
+4. Enforce verified email before onboarding, dashboard, and admin operations. The current public preview can collect a browser-only draft, but it must not be represented as verified onboarding or protected access.
+5. Implement signup with the existing email/password/consent contract. Return `verificationRequired: true` only after the account is actually created and verification is required.
+6. Implement login through an account resolver that chooses verification, onboarding, renewal, or dashboard from server/account state. Return a safe internal destination. Do not trust client-supplied state as the final destination.
+7. Implement recovery without account enumeration. Return the same generic response for unknown and known emails, apply server-side rate limiting/cooldowns, and use PKCE recovery flow with exact production redirect allowlists.
+8. Implement verification status and resend with server-side cooldowns. A send request must not claim delivery, reading, or verification. Return `already_verified` only after server confirmation.
+9. Replace the callback placeholder with server-side code/token exchange. Never log or forward `code`, `token_hash`, recovery tokens, or other credentials. Redirect only after the exchange and account state are confirmed; sanitize `next` again on the server.
+10. Configure the production Site URL and exact redirect allowlist, plus the preview URL wildcard required by the hosting environment. Recheck the current Supabase documentation at implementation time.
+
+## 4. Onboarding and store contracts
+
+| Endpoint | Prompt 6 required behavior |
+| --- | --- |
+| `GET /api/onboarding/draft` | Authenticate the verified seller and return only that seller's durable draft. Return an explicit unavailable response if no durable service is available. |
+| `PUT /api/onboarding/draft` | Validate the authenticated seller and draft; persist atomically with a version/updated timestamp. Do not overwrite a newer server draft with stale browser state. |
+| `GET /api/onboarding/slug?slug=...` | Check uniqueness with the same database constraints used at final submission. Return `available` only after a real check; return `slug_taken` or an explicit error otherwise. |
+| `POST /api/onboarding/submit` | Reauthenticate, require verified email, validate every step server-side, enforce one-store ownership and slug uniqueness, and return `accepted: true` only after durable acceptance. Plan selection is intent only. |
+| Logo handling | Validate MIME type and size on the server, upload to authenticated storage, and return a confirmed storage result. The browser's local data URL is only a draft preview, not a published logo. |
+
+The browser currently keeps a local draft for refresh/resume and payment retry. Prompt 6 must define reconciliation between that local draft and the durable draft, including timestamps/versioning and a safe conflict path. Never silently discard a newer server draft.
+
+Server-side validation must cover business name, physical-product category, contact name, store display name/slug, optional description/logo, +91 WhatsApp number, optional business email/phone, optional physical product and INR price, and plan intent. A skipped product is valid only when all product fields are blank. Recheck slug availability at final submission because a check can become stale.
+
+## 5. Razorpay work for Prompt 6
+
+1. Load the official Checkout adapter only in the integrated frontend phase. Do not hardcode a key or secret. The existing adapter expects a server-provided publishable key and order data.
+2. `POST /api/onboarding/payment/order` must authenticate the seller, require an accepted setup, look up the plan on the server, and create the Razorpay order with the fixed paise amount and `INR` currency. Return the order id, publishable key, server amount/currency, and description needed by Checkout.
+3. Reject malformed or mismatched order responses before opening Checkout. The frontend already checks the order id, positive integer amount, `INR` currency, and checkout order id.
+4. `POST /api/onboarding/payment/verify` must verify the Razorpay signature server-side, fetch/confirm the payment and order status, and ensure the order belongs to the authenticated seller and matches the selected plan. Return `verified` with an active entitlement only after that confirmation.
+5. `GET /api/onboarding/payment/status?orderId=...` must authorize access to the order and return a status whose `orderId` matches the request. The frontend puts mismatched or incomplete responses into reconciliation rather than granting access.
+6. Configure signed webhooks for asynchronous payment confirmation. Use idempotent webhook/API reconciliation and do not create a duplicate order or charge while status is unknown.
+7. Preserve the store draft and selected plan on dismissal, failure, pending, unavailable Checkout, and reconciliation. Cancellation never grants access. Manual renewal remains a separate server workflow.
+
+## 6. Verification and release checklist
+
+- [ ] Connect Supabase with secure server-only configuration and verified redirect allowlists.
+- [ ] Enforce email verification, seller ownership, RLS, and one-store constraints on every protected operation.
+- [ ] Implement durable draft reconciliation, slug uniqueness, and authenticated logo storage.
+- [ ] Connect Razorpay with server-owned amounts, signature verification, webhooks, and reconciliation.
+- [ ] Test real Supabase and Razorpay success, error, cancellation, refresh, and retry paths. Browser mocks are not production evidence.
+- [ ] Confirm no token, password, secret, or payment credential appears in logs, URLs, screenshots, or client state.
+- [ ] Complete durable contact persistence and transactional email.
+- [ ] Confirm legal operator identity, addresses, tax/grievance details, and applicable timelines before legal publication.
+- [ ] Run lint, TypeScript, unit tests, production build, Playwright, axe, and responsive checks against the integrated build.
+- [ ] Complete production Search Console, social-preview/Rich Results, and field Core Web Vitals checks.
+
+The `google_drive`, `supabase`, and `vercel` connectors are off in this conversation. Enable the one needed for a later integration task before asking the agent to use it; do not paste credentials into chat.
+
+## 7. Current frontend QA evidence
+
+- `npm run typecheck` — passed.
+- `npm run lint` — passed.
+- `npm test` — **11/11 passed**.
+- `npm run build` — passed; **50 static pages generated**.
+- Full Playwright suite — **44/44 passed**.
+- Auth/onboarding browser tests — **18/18 passed**.
+- Payment browser tests — **8/8 passed**.
+- Disconnected API/callback boundary tests — **2/2 passed**.
+- Axe checks — **31 mobile routes and 14 representative desktop routes**, no automated violations in the run.
+- Screenshots — **186 JPEGs** under ignored `qa/screenshots/`: 31 routes × 390px, 768px, and 1440px × viewport/full-page.
+
+Browser interaction tests use mocked same-origin responses to exercise UI states. The separate real-handler tests verify that disconnected endpoints return `503 not_configured`. Neither form of testing connects Supabase or Razorpay.
+
+See `ROUTE_CHECKLIST.md` for route-level evidence, `DEPLOYMENT.md` for release blockers, and `RESEARCH.md` for source notes.

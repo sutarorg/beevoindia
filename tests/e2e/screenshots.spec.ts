@@ -13,6 +13,9 @@ const routes = [
   ["blog-pricing", "/blog/pricing-physical-products-in-india"], ["blog-catalogue-copy", "/blog/catalogue-copy-that-helps-customers-choose"],
   ["faq", "/faq"], ["contact", "/contact"], ["terms", "/terms"], ["privacy", "/privacy"],
   ["refund-policy", "/refund-policy"], ["acceptable-use", "/acceptable-use"], ["signup", "/signup"], ["login", "/login"],
+  ["forgot-password", "/forgot-password"], ["reset-password", "/reset-password?state=expired"],
+  ["verify-email", "/verify-email?state=missing"], ["onboarding", "/onboarding"],
+  ["onboarding-payment", "/onboarding/payment"], ["dashboard", "/dashboard"],
 ] as const;
 
 const viewports = [

@@ -1,7 +1,8 @@
-# Public route implementation checklist
+# Route implementation and QA checklist
 
 **Acceptance checkpoint:** 20 December 2026 (UTC)  
-Status key: **implemented** means the route and its specified sections/interactions exist in code; visual and automated verification is recorded separately. No route is marked complete solely because a file exists.
+**Scope:** Prompt 1 public marketing routes plus the Prompt 2 frontend-only seller account, onboarding, and subscription-payment routes.
+**Status key:** **implemented** means the route and specified interactions exist in code. Visual and automated verification are recorded separately. No route is marked complete solely because a file exists.
 
 | Route | Required sections / checks | Implementation | Visual QA | Interaction / SEO QA |
 | --- | --- | --- | --- | --- |
@@ -9,10 +10,10 @@ Status key: **implemented** means the route and its specified sections/interacti
 | `/about` | Purpose, audience, philosophy, boundaries, image, CTA | Implemented | Captured; reviewed | Global suite passed |
 | `/features` | Task-based features and handoff/payment explainer | Implemented | Captured; reviewed | Global suite passed |
 | `/how-it-works` | Numbered end-to-end journey and payment distinction | Implemented | Captured; reviewed | Global suite passed |
-| `/pricing` | Three plans, identical features, exclusions, renewal/payment FAQ | Implemented | Captured; reviewed | Global suite passed; keyboard-scrollable table passed axe |
+| `/pricing` | Three fixed terms, identical features, exclusions, renewal/payment FAQ | Implemented | Captured; reviewed | Global suite passed; keyboard-scrollable table passed axe |
 | `/use-cases` | Physical-product index and category links | Implemented | Captured; reviewed | Global suite passed |
-| `/use-cases/clothes` | Unique audience content, catalogue, steps, FAQ, CTA | Implemented | Captured; reviewed | Global suite passed |
-| `/use-cases/jewellery` | Unique audience content, variants/details, steps, FAQ, CTA | Implemented | Captured; reviewed | Global suite passed |
+| `/use-cases/clothes` | Unique audience content, catalogue, sizing, stock and WhatsApp ordering | Implemented | Captured; reviewed | Global suite passed |
+| `/use-cases/jewellery` | Unique audience content, variants/details, care/details and WhatsApp ordering | Implemented | Captured; reviewed | Global suite passed |
 | `/use-cases/instagram-sellers` | Unique audience content, Instagram handoff, steps, FAQ, CTA | Implemented | Captured; reviewed | Global suite passed |
 | `/use-cases/small-business` | Unique audience content, catalogue/orders, steps, FAQ, CTA | Implemented | Captured; reviewed | Global suite passed |
 | `/use-cases/digital-products` | Permanent redirect; excluded from navigation/sitemap | Implemented as `308` redirect | N/A | Redirect passed; sitemap exclusion passed |
@@ -24,22 +25,30 @@ Status key: **implemented** means the route and its specified sections/interacti
 | `/privacy` | Numbered data/privacy document, DPDP phased-commencement note | Review draft implemented | Captured; reviewed | Axe/metadata passed; operator details blocked |
 | `/refund-policy` | Numbered subscription/payment boundary and refund guidance | Review draft implemented | Captured; reviewed | Axe/metadata passed; operator details blocked |
 | `/acceptable-use` | Numbered seller/platform rules and prohibited content | Review draft implemented | Captured; reviewed | Axe/metadata passed; operator details blocked |
-| `/signup`, `/login` | Real CTA destinations with explicit frontend integration state | Frontend boundary implemented; no account backend | Captured; reviewed | Routes/links passed; no credentials or payment success claimed |
+| `/signup` | Email + one password + Terms/Privacy acknowledgement; transparent ₹299 starting price; verification handoff | Frontend boundary implemented; no real account backend | Captured at 390px, 768px, and 1440px | Validation, password reveal criteria, pending/duplicate-submit, and confirmed handoff tests passed; real API returns `503 not_configured` |
+| `/login` | Email/password, password reveal, recovery link, safe `next`, server/account resolver destination | Frontend boundary implemented; no real session backend | Captured at all three viewports | Validation, reveal, safe external-`next` rejection, resolver destination, and loading tests passed; real API returns `503 not_configured` |
+| `/forgot-password` | Non-enumerating recovery request, inline validation, pending state, resend cooldown | Implemented; no email delivery claimed | Captured at all three viewports | Generic-copy/cooldown tests passed; incomplete success responses are rejected; real API returns `503 not_configured` |
+| `/reset-password` | Recovery loading, valid/invalid/expired/missing/unavailable states, new-password validation and confirmation | Implemented; no password change without server confirmation | Expired state captured at all three viewports | Valid, mismatch, expired, and incomplete-response tests passed; real status API returns `503 not_configured` |
+| `/verify-email` | Pending/already-verified/invalid/expired/missing/unavailable states, resend cooldown, safe destination | Implemented; no delivery/read/verified claim without confirmation | Missing-link state captured at all three viewports | Pending, verified, resend, and incomplete-response tests passed; real status API returns `503 not_configured` |
+| `/auth/callback` | Safe auth callback redirect without exposing credentials | Placeholder redirect implemented; Prompt 6 must perform PKCE exchange server-side | N/A (redirect) | Verification/recovery callback tests passed; tokens are not forwarded and external `next` is rejected |
+| `/onboarding` | Five focused steps, required business fields, editable server-checked slug, optional logo/description, +91 WhatsApp contact, optional INR product, fixed plan intent, summary | Frontend wizard implemented; browser draft only until Prompt 6 | Initial step captured at all three viewports | Validation, Back/refresh resume, skipped product, plan review, slug pending/taken/network/retry tests passed with mocked same-origin APIs; real draft/slug APIs return `503 not_configured` |
+| `/onboarding/payment` | Separate plan review and pending, dismissed, failed, verified-success, reconciliation, and unavailable states | Frontend payment state machine implemented; no live Razorpay connection | Empty/plan-missing state captured at all three viewports | Eight browser tests passed with mocked Checkout/API responses; real order/status/verify APIs return `503 not_configured` |
+| `/dashboard` | Explicit protected-data placeholder; no seller records or entitlement shown | Placeholder implemented | Captured at all three viewports | No data/access claim; real protected data remains Prompt 6 scope |
 
 ## Global acceptance
 
-- [x] **150 screenshots captured:** 25 public routes at mobile 390×844, tablet 768×1024, and desktop 1440×900, with both viewport and full-page JPEGs. Representative visual review was completed across all template types and viewports.
-- [x] **320px overflow check passes** on every public route, with one H1 per route.
-- [x] Home/header/footer container alignment verified across **1,603 viewport widths** from 320px through 3840px, with zero mismatches or horizontal overflows. Custom thin forest/lime scrollbar styles are included.
-- [x] Navigation, CTA destinations, accordions, filters, legal TOC, responsive menu, contact validation, and keyboard operation tested.
-- [x] Internal links resolve without dead hash links; legacy digital-products `308` redirect works.
-- [x] Sitemap/robots contain only canonical public indexable URLs; auth and legacy routes are excluded.
+- [x] **186 screenshots captured:** 31 rendered routes at mobile 390×844, tablet 768×1024, and desktop 1440×900, with both viewport and full-page JPEGs. Representative visual review covered the marketing templates and the new auth, onboarding, payment, recovery, verification, and dashboard captures.
+- [x] **320px overflow check passes** on all 31 rendered routes, with one H1 per route.
+- [x] Prompt 1 home/header/footer container alignment remains verified across **1,603 viewport widths** from 320px through 3840px, with zero mismatches or horizontal overflows. This historical alignment audit is separate from the new focused-route checks.
+- [x] Navigation, CTA destinations, accordions, filters, legal TOC, responsive menu, contact validation, keyboard operation, auth validation/reveal/cooldown, onboarding Back/refresh, slug retry, and payment dismissal/failure/retry behavior tested.
+- [x] Internal links resolve without dead hash links; legacy digital-products `308` redirect works. Focused-route links are included in the link check.
+- [x] Sitemap/robots contain only canonical public indexable URLs; auth, onboarding, dashboard, callback, and API routes are excluded/disallowed.
 - [x] Canonical URLs use `https://beevo.in` at the root and no trailing slash on internal routes.
 - [x] Rendered canonical, Open Graph, Twitter, and sitemap/robots checks pass. Social images are local 1200×630 WebP derivatives with explicit dimensions and alt text.
-- [x] Automated axe checks pass on 25 mobile routes and seven representative desktop templates. This supplements manual accessibility review; it is not a complete accessibility certification.
-- [x] `npm run typecheck`, `npm run lint`, `npm test` (**6/6**), and `npm run build` (**30 prerendered pages**) pass.
+- [x] Automated axe checks pass on **31 mobile routes and 14 representative desktop routes**. This supplements manual accessibility review; it is not a complete accessibility certification.
+- [x] `npm run typecheck`, `npm run lint`, `npm test` (**11/11**), and `npm run build` (**50 static pages generated**) pass.
 - [x] `npm audit --omit=dev` reports **0 vulnerabilities** with `sharp@0.35.6`.
-- [x] Full rendered Playwright suite passes **16/16**, including screenshot capture.
+- [x] Full rendered Playwright suite passes **44/44**, including screenshot capture.
 
 ## Exact verification commands
 
@@ -52,12 +61,18 @@ npm audit --omit=dev
 CHROMIUM_PATH=/tmp/chromium LD_LIBRARY_PATH=/tmp/al2023/lib npx playwright test
 ```
 
-The final Playwright run passed all 16 tests. Screenshots are in the ignored `qa/screenshots/` directory. The current axe report is `qa/axe-mobile.json`; the earlier failing diagnostic is retained separately as `qa/axe-mobile-initial.json`.
+The full Playwright run passed all 44 tests. The focused suites also passed independently: auth/onboarding **18/18**, payment **8/8**, and disconnected API/callback boundaries **2/2**. Screenshots are in the ignored `qa/screenshots/` directory. The current axe report is `qa/axe-mobile.json`; the earlier failing diagnostic is retained separately as `qa/axe-mobile-initial.json`.
+
+**Test-data boundary:** browser interaction tests use mocked same-origin API/Checkout responses to exercise UI states. Separate tests exercise the real disconnected handlers and confirm `503 not_configured`. No test result is evidence of a live Supabase or Razorpay integration.
 
 ## Still open before production release
 
+- [ ] Prompt 6 Supabase authentication, verified-email enforcement, durable onboarding/draft persistence, slug uniqueness, and logo storage.
+- [ ] Prompt 6 Razorpay server-owned orders, signature verification, webhooks, reconciliation, and entitlement activation.
 - [ ] Prompt 6 durable contact persistence and transactional email.
 - [ ] Verified legal operator identity, addresses, tax/grievance details, and applicable timelines.
 - [ ] Verified editorial author/date evidence if attribution or dates are to be displayed.
 - [ ] Production Search Console verification, social-preview/Rich Results checks, and field Core Web Vitals measurement.
-- [ ] Prompt 2 remains paused and is not part of this acceptance pass.
+- [ ] Optional Drive reference re-inspection if the Drive connector is enabled; no new visual claim is made from the unavailable reference.
+
+Prompt 2's frontend is implemented for this phase. It is not a live account or payment deployment; see `PROMPT6_HANDOFF.md` for the integration contract and release checklist.
