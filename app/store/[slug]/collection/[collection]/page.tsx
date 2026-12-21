@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { ProductExplorer } from "@/components/store/product-explorer";
-import { getShowcaseCollection, getShowcaseStore, SHOWCASE_STORES } from "@/lib/store/showcase";
+import { SHOWCASE_STORES } from "@/lib/store/showcase";
+import { resolveCollection } from "@/lib/backend/store-service";
 import { pageMetadata } from "@/lib/metadata";
 
 export function generateStaticParams() {
@@ -12,23 +13,25 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; collection: string }> }): Promise<Metadata> {
   const { slug, collection: collectionSlug } = await params;
-  const store = getShowcaseStore(slug);
-  const collection = getShowcaseCollection(slug, collectionSlug);
+  const resolved = await resolveCollection(slug, collectionSlug);
+  const store = resolved?.store;
+  const collection = resolved?.collection;
   if (!store || !collection) return { title: "Collection not found", robots: { index: false, follow: false } };
   return {
     ...pageMetadata({
-      title: `${collection.name} — ${store.name} showcase`,
-      description: `${collection.description} Illustrative showcase products only.`,
+      title: store.serverBacked ? `${collection.name} — ${store.name}` : `${collection.name} — ${store.name} showcase`,
+      description: store.serverBacked ? collection.description : `${collection.description} Illustrative showcase products only.`,
       path: `/store/${store.slug}/collection/${collection.slug}`,
     }),
-    robots: { index: false, follow: false },
+    robots: store.serverBacked ? { index: true, follow: true } : { index: false, follow: false },
   };
 }
 
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string; collection: string }> }) {
   const { slug, collection: collectionSlug } = await params;
-  const store = getShowcaseStore(slug);
-  const collection = getShowcaseCollection(slug, collectionSlug);
+  const resolved = await resolveCollection(slug, collectionSlug);
+  const store = resolved?.store;
+  const collection = resolved?.collection;
   if (!store || !collection) notFound();
   const products = store.products.filter((product) => product.collectionSlug === collection.slug);
   return (

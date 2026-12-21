@@ -43,6 +43,7 @@ function newIdempotencyKey() {
 export function CheckoutView({ storeSlug, serverBacked }: { storeSlug: string; serverBacked: boolean }) {
   const { items, subtotalMinor, restored, clearCart } = useStoreCart();
   const [values, setValues] = useState<CheckoutCustomer>(EMPTY_CHECKOUT);
+  const [discountCode, setDiscountCode] = useState("");
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -118,6 +119,7 @@ export function CheckoutView({ storeSlug, serverBacked }: { storeSlug: string; s
       const result = await createCheckoutIntent(storeSlug, {
         items: items.map((item) => ({ productId: item.productId, variantId: item.variantId, quantity: item.quantity })),
         customer: normalised,
+        ...(discountCode.trim() ? { discountCode: discountCode.trim().toUpperCase() } : {}),
       }, key);
       if (result.ok) {
         completedRef.current = true;
@@ -150,7 +152,7 @@ export function CheckoutView({ storeSlug, serverBacked }: { storeSlug: string; s
         <OrderStatusTimeline order={success.order} />
         <OrderSummary order={success.order} />
         <div className="store-success-actions">
-          <Link href={`${base}/order/${success.accessToken}`} className="store-button store-button-primary">View secure confirmation <ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link href={`${base}/order/${success.accessToken}?reference=${encodeURIComponent(success.order.reference)}`} className="store-button store-button-primary">View secure confirmation <ArrowRight size={17} aria-hidden="true" /></Link>
           {success.handoffUrl ? (
             <a href={success.handoffUrl} target="_blank" rel="noreferrer" className="store-button store-button-secondary" onClick={() => setWhatsappOpened(true)}><MessageCircle size={17} aria-hidden="true" />Open WhatsApp</a>
           ) : null}
@@ -203,6 +205,22 @@ export function CheckoutView({ storeSlug, serverBacked }: { storeSlug: string; s
               </label>
             );
           })}
+          <label className="store-field store-field-wide" htmlFor="checkout-discount">
+            <span>Discount code (optional)</span>
+            <input
+              id="checkout-discount"
+              name="discountCode"
+              type="text"
+              value={discountCode}
+              onChange={(event) => { setDiscountCode(event.target.value.toUpperCase()); setServerError(null); idempotencyKey.current = null; }}
+              maxLength={40}
+              autoCapitalize="characters"
+              autoComplete="off"
+              disabled={submitting}
+              placeholder="Server-validated code"
+            />
+            <span className="store-field-hint">The server checks eligibility, schedule, and usage. No discount is promised in this browser.</span>
+          </label>
           <label className="store-field store-field-wide" htmlFor="checkout-note">
             <span>Order note (optional)</span>
             <textarea id="checkout-note" name="note" value={values.note} onChange={(event) => updateField("note", event.target.value)} onBlur={() => validateField("note")} rows={4} maxLength={500} placeholder="Anything the seller should know" disabled={submitting} aria-invalid={Boolean(errors.note)} aria-describedby={errors.note ? "checkout-note-error" : undefined} />

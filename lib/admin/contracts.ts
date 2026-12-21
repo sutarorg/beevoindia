@@ -142,7 +142,7 @@ export type AdminOverview = {
 
 export type AdminSellerLifecycle = "active" | "suspended" | "archived";
 export type AdminPublicationStatus = "draft" | "published" | "archived";
-export type AdminSubscriptionStatus = "none" | "pending" | "active" | "expired" | "manual_grant" | "reconciliation";
+export type AdminSubscriptionStatus = "none" | "pending" | "active" | "expired" | "manual_grant" | "failed" | "reconciliation";
 export type AdminAccessSource = "none" | "razorpay_verified" | "manual_admin_grant";
 
 export type AdminSellerListItem = {
@@ -157,7 +157,7 @@ export type AdminSellerListItem = {
     displayName: string;
     lifecycleStatus: AdminSellerLifecycle;
     publicationStatus: AdminPublicationStatus;
-  };
+  } | null;
   subscription: {
     planId: PlanId | null;
     status: AdminSubscriptionStatus;
@@ -219,6 +219,25 @@ export type AdminPlatformPayment = {
   receivedAt: string;
   processedAt: string | null;
   reconciliationStatus: "not_required" | "pending" | "required" | "complete";
+};
+
+export type AdminSubscriptionOrder = {
+  id: string;
+  sellerId: string;
+  storeSlug: string;
+  planId: PlanId;
+  status: "pending" | "verified" | "failed" | "expired" | "reconciliation";
+  providerOrderId: string | null;
+  providerPaymentId: string | null;
+  amountMinor: number;
+  currency: "INR";
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AdminSubscriptionOrderReconcileResult = {
+  order: AdminSubscriptionOrder;
+  audit: AdminAuditEvent;
 };
 
 /** Seller-entered ledger data is deliberately labelled and is not a BEEVO receipt. */

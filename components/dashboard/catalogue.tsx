@@ -66,6 +66,8 @@ function DiscountEditorForm({ initial, savedId: initialSavedId }: { initial: Sel
   const [code, setCode] = useState(initial.code);
   const [name, setName] = useState(initial.name);
   const [scope, setScope] = useState<SellerDiscount["scope"]>(initial.scope);
+  const [discountType, setDiscountType] = useState<SellerDiscount["discountType"]>(initial.discountType ?? "percent");
+  const [discountValue, setDiscountValue] = useState(initial.discountValue ? String(initial.discountValue) : "10");
   const [targetIds, setTargetIds] = useState((initial.targetIds ?? []).join(", "));
   const [startsAt, setStartsAt] = useState(initial.startsAt.slice(0, 16));
   const [endsAt, setEndsAt] = useState(initial.endsAt.slice(0, 16));
@@ -89,6 +91,11 @@ function DiscountEditorForm({ initial, savedId: initialSavedId }: { initial: Sel
       setValidationError("Enter a positive whole-number usage limit. Unlimited discounts are not offered.");
       return;
     }
+    const numericDiscountValue = Number(discountValue);
+    if (!discountValue || !Number.isFinite(numericDiscountValue) || numericDiscountValue <= 0 || (discountType === "percent" && numericDiscountValue > 100)) {
+      setValidationError("Enter a positive discount value. Percentage discounts cannot exceed 100.");
+      return;
+    }
     const start = new Date(startsAt);
     const end = new Date(endsAt);
     if (!startsAt || !endsAt || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start >= end) {
@@ -96,11 +103,11 @@ function DiscountEditorForm({ initial, savedId: initialSavedId }: { initial: Sel
       return;
     }
     setValidationError("");
-    const input: SellerDiscountInput = { code, name, ruleDescription: `Applies only to ${selectedTargetIds.length} selected ${scope} within the scheduled window and positive usage limit.`, scope, targetIds: selectedTargetIds, startsAt: start.toISOString(), endsAt: end.toISOString(), usageLimit: numericUsageLimit, active };
+    const input: SellerDiscountInput = { code, name, ruleDescription: `Applies only to ${selectedTargetIds.length} selected ${scope} within the scheduled window and positive usage limit.`, scope, discountType, discountValue: numericDiscountValue, targetIds: selectedTargetIds, startsAt: start.toISOString(), endsAt: end.toISOString(), usageLimit: numericUsageLimit, active };
     const result = await mutation.mutate(input);
     if (result.ok && result.data?.id) setSavedId(result.data.id);
   }
-  return <><SellerBackLink href="/dashboard/discounts" label="Back to discounts" /><DashboardPageHeader eyebrow={savedId ? "Edit discount" : "New discount"} title={name || "Discount"} description="Only bounded scope, schedule, and usage-limit rules are offered. The server must enforce them." /><SellerPanel title="Discount rule"><form onSubmit={submit} className="seller-narrow-form"><SellerField label="Code" name="discount-code" required value={code} onChange={setCode} /><SellerField label="Internal name" name="discount-name" required value={name} onChange={setName} /><SellerSelect label="Scope" name="discount-scope" value={scope} onChange={(value) => { setScope(value as SellerDiscount["scope"]); setTargetIds(""); }} options={[{ value: "products", label: "Selected products" }, { value: "categories", label: "Selected categories" }]} hint="Choose the target type, then enter existing IDs. Changing scope clears the previous IDs." /><SellerField label={scope === "products" ? "Target product IDs" : "Target category IDs"} name="discount-target-ids" required value={targetIds} onChange={setTargetIds} hint="Comma-separated existing IDs. The server must verify seller ownership and persist every target." /><div className="seller-form-grid"><SellerField label="Starts at" name="discount-starts" type="datetime-local" required value={startsAt} onChange={setStartsAt} /><SellerField label="Ends at" name="discount-ends" type="datetime-local" required value={endsAt} onChange={setEndsAt} /></div><SellerField label="Usage limit" name="discount-usage-limit" type="number" min={1} step={1} required value={usageLimit} onChange={setUsageLimit} hint="Required positive whole number. Unlimited discounts are not offered; the server must enforce this limit." /><SellerCheckbox label="Active" name="discount-active" checked={active} onChange={setActive} hint="The server still checks the schedule and usage count." />{validationError ? <p className="seller-field-error" role="alert">{validationError}</p> : null}<MutationNotice state={mutation} /><SubmitButton pending={mutation.status === "pending"}>Save discount</SubmitButton></form></SellerPanel></>;
+  return <><SellerBackLink href="/dashboard/discounts" label="Back to discounts" /><DashboardPageHeader eyebrow={savedId ? "Edit discount" : "New discount"} title={name || "Discount"} description="Only bounded scope, schedule, and usage-limit rules are offered. The server must enforce them." /><SellerPanel title="Discount rule"><form onSubmit={submit} className="seller-narrow-form"><SellerField label="Code" name="discount-code" required value={code} onChange={setCode} /><SellerField label="Internal name" name="discount-name" required value={name} onChange={setName} /><SellerSelect label="Scope" name="discount-scope" value={scope} onChange={(value) => { setScope(value as SellerDiscount["scope"]); setTargetIds(""); }} options={[{ value: "products", label: "Selected products" }, { value: "categories", label: "Selected categories" }]} hint="Choose the target type, then enter existing IDs. Changing scope clears the previous IDs." /><div className="seller-form-grid"><SellerSelect label="Discount type" name="discount-type" value={discountType} onChange={(value) => setDiscountType(value as SellerDiscount["discountType"])} options={[{ value: "percent", label: "Percentage" }, { value: "fixed", label: "Fixed INR" }]} /><SellerField label={discountType === "percent" ? "Discount percent" : "Discount amount (INR)"} name="discount-value" type="number" min={0.01} max={discountType === "percent" ? 100 : undefined} step="0.01" required value={discountValue} onChange={setDiscountValue} /></div><SellerField label={scope === "products" ? "Target product IDs" : "Target category IDs"} name="discount-target-ids" required value={targetIds} onChange={setTargetIds} hint="Comma-separated existing IDs. The server must verify seller ownership and persist every target." /><div className="seller-form-grid"><SellerField label="Starts at" name="discount-starts" type="datetime-local" required value={startsAt} onChange={setStartsAt} /><SellerField label="Ends at" name="discount-ends" type="datetime-local" required value={endsAt} onChange={setEndsAt} /></div><SellerField label="Usage limit" name="discount-usage-limit" type="number" min={1} step={1} required value={usageLimit} onChange={setUsageLimit} hint="Required positive whole number. Unlimited discounts are not offered; the server must enforce this limit." /><SellerCheckbox label="Active" name="discount-active" checked={active} onChange={setActive} hint="The server still checks the schedule and usage count." />{validationError ? <p className="seller-field-error" role="alert">{validationError}</p> : null}<MutationNotice state={mutation} /><SubmitButton pending={mutation.status === "pending"}>Save discount</SubmitButton></form></SellerPanel></>;
 }
 
 function ExistingDiscount({ id }: { id: string }) {
@@ -111,7 +118,7 @@ function ExistingDiscount({ id }: { id: string }) {
 }
 
 export function DiscountWorkspace({ id }: { id?: string }) {
-  return id ? <ExistingDiscount id={id} /> : <DiscountEditorForm initial={{ id: "", code: "", name: "", ruleDescription: "", scope: "products", targetIds: [], startsAt: "", endsAt: "", usageLimit: null, usageCount: 0, active: true, status: "draft" }} savedId="" />;
+  return id ? <ExistingDiscount id={id} /> : <DiscountEditorForm initial={{ id: "", code: "", name: "", ruleDescription: "", scope: "products", discountType: "percent", discountValue: 10, targetIds: [], startsAt: "", endsAt: "", usageLimit: null, usageCount: 0, active: true, status: "draft" }} savedId="" />;
 }
 
 export function DiscountBrowser() {

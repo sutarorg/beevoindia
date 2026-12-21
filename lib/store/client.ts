@@ -11,7 +11,7 @@ import type {
   StoreApiResult,
   TrackedOrderResponse,
 } from "./contracts";
-import { GENERIC_ORDER_LOOKUP_MESSAGE, STORE_TOKEN_PATTERN } from "./contracts";
+import { GENERIC_ORDER_LOOKUP_MESSAGE, ORDER_REFERENCE_PATTERN, STORE_TOKEN_PATTERN } from "./contracts";
 import { isStoreImage } from "./cart";
 
 const ORDER_EVENT_TYPES = new Set<OrderEventType>([
@@ -19,6 +19,7 @@ const ORDER_EVENT_TYPES = new Set<OrderEventType>([
   "whatsapp_opened",
   "message_sent",
   "seller_confirmed",
+  "cancelled",
 ]);
 const ORDER_STATUSES = new Set<OrderStatus>([...ORDER_EVENT_TYPES, "cancelled"]);
 
@@ -82,22 +83,31 @@ export function parsePublicOrder(value: unknown, expectedStoreSlug: string): Pub
   const input = record(value);
   if (!input) return null;
   const orderId = text(input.orderId, 160);
-  const reference = text(input.reference, 80);
+  const reference = typeof input.reference === "string" && ORDER_REFERENCE_PATTERN.test(input.reference) ? input.reference : null;
   const storeSlug = text(input.storeSlug, 120);
   const createdAt = date(input.createdAt);
   const subtotalMinor = minor(input.subtotalMinor);
+  const hasDiscountFields = input.discountMinor !== undefined || input.totalMinor !== undefined;
+  const discountMinor = hasDiscountFields ? minor(input.discountMinor) : undefined;
+  const totalMinor = hasDiscountFields ? minor(input.totalMinor) : undefined;
   if (
     !orderId || !reference || storeSlug !== expectedStoreSlug || input.currency !== "INR" || !createdAt || subtotalMinor === null ||
     !ORDER_STATUSES.has(input.status as OrderStatus) || input.shippingStatus !== "seller_confirmation_required" ||
-    !Array.isArray(input.items) || !Array.isArray(input.events)
+    !Array.isArray(input.items) || !Array.isArray(input.events) ||
+    (hasDiscountFields && (discountMinor === null || totalMinor === null || discountMinor! > subtotalMinor || totalMinor !== subtotalMinor - discountMinor!))
   ) return null;
   const items = input.items.map(orderItem);
   const events = input.events.map(event);
   if (items.some((item) => item === null) || events.some((item) => item === null)) return null;
   const validItems = items as PublicOrderItem[];
   const validEvents = events as OrderEvent[];
-  if (validItems.length === 0 || validItems.reduce((sum, item) => sum + item.lineTotalMinor, 0) !== subtotalMinor) return null;
-  if (!validEvents.some((item) => item.type === "request_saved")) return null;
+  const subtotal = validItems.reduce((sum, item) => sum + item.lineTotalMinor, 0);
+  if (validItems.length === 0 || validItems.length > 50 || !Number.isSafeInteger(subtotal) || subtotal !== subtotalMinor) return null;
+  if (validEvents.length === 0 || validEvents.length > 100 || validEvents[0]?.type !== "request_saved" || validEvents.slice(1).some((item) => item.type === "request_saved")) return null;
+  for (let index = 1; index < validEvents.length; index += 1) {
+    if (Date.parse(validEvents[index - 1].at) > Date.parse(validEvents[index].at)) return null;
+  }
+  if (validEvents.at(-1)?.type !== input.status) return null;
   return {
     orderId,
     reference,
@@ -107,6 +117,7 @@ export function parsePublicOrder(value: unknown, expectedStoreSlug: string): Pub
     createdAt,
     items: validItems,
     subtotalMinor,
+    ...(hasDiscountFields ? { discountMinor: discountMinor!, totalMinor: totalMinor! } : {}),
     shippingStatus: "seller_confirmation_required",
     events: validEvents,
   };
@@ -225,12 +236,13 @@ export function createCheckoutIntent(
 
 export function getOrderConfirmation(
   storeSlug: string,
+  reference: string,
   token: string,
 ): Promise<StoreApiResult<OrderConfirmationResponse>> {
-  if (!STORE_TOKEN_PATTERN.test(token)) return Promise.resolve(failure("not_found", GENERIC_ORDER_LOOKUP_MESSAGE));
+  if (!STORE_TOKEN_PATTERN.test(token) || !ORDER_REFERENCE_PATTERN.test(reference)) return Promise.resolve(failure("not_found", GENERIC_ORDER_LOOKUP_MESSAGE));
   return request(storePath(storeSlug, "/orders/confirmation"), {
     method: "POST",
-    body: JSON.stringify({ accessToken: token }),
+    body: JSON.stringify({ reference, accessToken: token }),
   }, (value) => {
     const body = record(value);
     const order = body ? parsePublicOrder(body.order, storeSlug) : null;

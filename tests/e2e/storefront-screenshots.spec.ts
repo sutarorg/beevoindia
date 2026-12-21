@@ -24,7 +24,7 @@ for (const store of SHOWCASE_STORES) {
       { name: "cart", path: `/store/${store.slug}/cart` },
       { name: "checkout", path: `/store/${store.slug}/checkout` },
       // The real disconnected API renders an honest error, never a fabricated receipt.
-      { name: "confirmation", path: `/store/${store.slug}/order/${TOKEN}` },
+      { name: "confirmation", path: `/store/${store.slug}/order/${TOKEN}?reference=BEV-AAAAAAAAAAAA` },
       { name: "tracking", path: `/store/${store.slug}/track` },
     ];
     const snapshot = {

@@ -92,6 +92,9 @@ export type SellerDiscount = {
   name: string;
   ruleDescription: string;
   scope: "products" | "categories";
+  discountType: "percent" | "fixed";
+  /** Percent (0–100) or fixed INR; the server converts fixed INR to paise. */
+  discountValue: number;
   targetIds: string[];
   startsAt: string;
   endsAt: string;
@@ -217,7 +220,7 @@ export type SellerSubscriptionReceipt = {
 
 export type SellerSubscription = {
   planId: PlanId | null;
-  status: "none" | "pending" | "failed" | "active" | "expired" | "reconciliation";
+  status: "none" | "pending" | "failed" | "active" | "expired" | "manual_grant" | "reconciliation";
   startsAt: string | null;
   expiresAt: string | null;
   access: "active" | "none";
@@ -250,7 +253,11 @@ export type SellerCategoryInput = Omit<SellerCategory, "id" | "productCount">;
 export type SellerDiscountInput = Omit<SellerDiscount, "id" | "usageCount" | "status" | "usageLimit"> & {
   usageLimit: number;
 };
-export type SellerStoreInput = Omit<SellerStore, "publicationStatus">;
+export type SellerStoreInput = Omit<SellerStore, "logoUrl"> & {
+  logoUrl: string | null;
+  /** Optional confirmed media id; logoUrl remains the UI-safe representation. */
+  logoMediaId?: string | null;
+};
 export type SellerAccountInput = Pick<SellerAccount, "name" | "email" | "avatarUrl">;
 
 export type SellerOverview = {

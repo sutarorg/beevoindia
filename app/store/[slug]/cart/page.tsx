@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CartView } from "@/components/store/cart-view";
-import { getShowcaseStore } from "@/lib/store/showcase";
+import { resolveStore } from "@/lib/backend/store-service";
 
 export const metadata: Metadata = {
   title: "Your cart",
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default async function CartPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const store = getShowcaseStore(slug);
+  const store = await resolveStore(slug);
   if (!store) notFound();
   return (
     <div className="container store-page store-private-page">

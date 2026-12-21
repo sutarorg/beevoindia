@@ -110,6 +110,7 @@ export function parseOnboardingDraft(value: string | null): OnboardingDraft | nu
       plan: root.plan === "month" || root.plan === "quarter" || root.plan === "year" ? root.plan : null,
       paymentOrderId: typeof root.paymentOrderId === "string" ? root.paymentOrderId : null,
       updatedAt: typeof root.updatedAt === "string" ? root.updatedAt : null,
+      ...(typeof root.serverVersion === "number" && Number.isInteger(root.serverVersion) && root.serverVersion > 0 ? { serverVersion: root.serverVersion } : {}),
     };
   } catch {
     return null;

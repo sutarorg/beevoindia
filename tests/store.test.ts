@@ -9,7 +9,7 @@ import {
 } from "../lib/store/cart";
 import type { CartItem, PublicOrder } from "../lib/store/contracts";
 import { GENERIC_ORDER_LOOKUP_MESSAGE } from "../lib/store/contracts";
-import { createCheckoutIntent, parsePublicOrder, trackOrder } from "../lib/store/client";
+import { createCheckoutIntent, getOrderConfirmation, parsePublicOrder, trackOrder } from "../lib/store/client";
 import { productJsonLd } from "../lib/store/structured-data";
 import { SHOWCASE_STORES } from "../lib/store/showcase";
 import { EMPTY_CHECKOUT, normaliseCheckout, validateCheckout } from "../lib/store/validation";
@@ -28,7 +28,7 @@ const item: CartItem = {
 
 const order: PublicOrder = {
   orderId: "order-1",
-  reference: "BEV-1001",
+  reference: "BEV-AAAAAAAAAAAA",
   storeSlug: "clothing-preview",
   currency: "INR",
   status: "request_saved",
@@ -110,12 +110,27 @@ test("order parser strips customer fields and rejects incomplete confirmations",
   assert.equal(parsePublicOrder({ ...order, currency: "USD" }, "clothing-preview"), null);
   assert.ok(parsePublicOrder({
     ...order,
+    status: "whatsapp_opened",
     events: [
       { type: "request_saved", at: "2026-12-20T10:00:00.000Z" },
       { type: "whatsapp_opened", at: "2026-12-20T10:01:00.000Z" },
       { type: "whatsapp_opened", at: "2026-12-20T10:02:00.000Z" },
     ],
   }, "clothing-preview"));
+  assert.equal(parsePublicOrder({ ...order, reference: "not-a-reference" }, "clothing-preview"), null);
+  assert.equal(parsePublicOrder({
+    ...order,
+    status: "whatsapp_opened",
+    events: [
+      { type: "request_saved", at: "2026-12-20T10:00:00.000Z" },
+      { type: "whatsapp_opened", at: "2026-12-20T09:00:00.000Z" },
+    ],
+  }, "clothing-preview"), null);
+  assert.equal(parsePublicOrder({
+    ...order,
+    status: "message_sent",
+    events: [{ type: "request_saved", at: "2026-12-20T10:00:00.000Z" }],
+  }, "clothing-preview"), null);
 });
 
 test("structured data is limited to one visible server-backed available offer", () => {
@@ -137,6 +152,28 @@ test("checkout client rejects incomplete success and unsafe WhatsApp URLs", asyn
     globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, data: { order, accessToken: "a".repeat(32), handoffUrl: "https://wa.me/919876543210?text=private" } }), { status: 200 });
     const unsafe = await createCheckoutIntent("clothing-preview", { items: [], customer: EMPTY_CHECKOUT }, "key-12345678");
     assert.equal(unsafe.ok, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("confirmation requires both reference and token before making a request", async () => {
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  let sentBody: Record<string, unknown> | null = null;
+  try {
+    globalThis.fetch = async (_input, init) => {
+      requests += 1;
+      sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ ok: true, data: { order: { ...order, reference: "BEV-AAAAAAAAAAAA" } } }), { status: 200 });
+    };
+    const missingReference = await getOrderConfirmation("clothing-preview", "", "a".repeat(32));
+    assert.equal(missingReference.ok, false);
+    assert.equal(requests, 0);
+    const result = await getOrderConfirmation("clothing-preview", "BEV-AAAAAAAAAAAA", "a".repeat(32));
+    assert.equal(result.ok, true);
+    assert.equal(requests, 1);
+    assert.deepEqual(sentBody, { reference: "BEV-AAAAAAAAAAAA", accessToken: "a".repeat(32) });
   } finally {
     globalThis.fetch = originalFetch;
   }

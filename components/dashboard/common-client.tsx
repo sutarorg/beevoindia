@@ -48,7 +48,11 @@ export function useSellerMutation<T>(
     return result;
   }
 
-  return { ...state, mutate, idempotencyKey };
+  function resetIdempotencyKey() {
+    keyRef.current = "";
+  }
+
+  return { ...state, mutate, idempotencyKey, resetIdempotencyKey };
 }
 
 export function MutationNotice({ state }: { state: MutationState }) {

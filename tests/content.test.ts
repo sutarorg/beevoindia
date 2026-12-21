@@ -45,10 +45,23 @@ test("FAQ and legal content cover all requested groups", () => {
   assert.match(legalDocuments.find((document) => document.slug === "privacy")?.sections.find((section) => section.id === "dpdp-commencement")?.paragraphs.join(" ") ?? "", /13 May 2027/);
 });
 
-test("contact boundary never reports durable acceptance without a server", async () => {
-  const result = await submitContactMessage({ name: "Test", email: "test@example.com", category: "General question", message: "A valid test message" });
-  assert.equal(result.ok, false);
-  assert.equal(result.reason, "not_configured");
+test("contact boundary reports acceptance only after a real server response", async (t) => {
+  let mode: "network" | "unavailable" | "accepted" = "network";
+  t.mock.method(globalThis, "fetch", async () => {
+    if (mode === "network") throw new Error("offline");
+    const body = mode === "accepted" ? { ok: true, data: { accepted: true } } : { ok: false, code: "not_configured", message: "Not connected" };
+    return new Response(JSON.stringify(body), { status: mode === "accepted" ? 201 : 503, headers: { "Content-Type": "application/json" } });
+  });
+  const input = { name: "Test", email: "test@example.com", category: "General question", message: "A valid test message" };
+  const offline = await submitContactMessage(input);
+  assert.equal(offline.ok, false);
+  assert.equal(offline.reason, "network");
+  mode = "unavailable";
+  const unavailable = await submitContactMessage(input);
+  assert.equal(unavailable.ok, false);
+  assert.equal(unavailable.reason, "not_configured");
+  mode = "accepted";
+  assert.deepEqual(await submitContactMessage(input), { ok: true, accepted: true });
 });
 
 test("sitemap excludes auth, legacy digital products, and private routes", () => {

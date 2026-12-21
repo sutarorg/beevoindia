@@ -13,25 +13,25 @@ type ConfirmationState =
   | { status: "error"; message: string }
   | { status: "success"; order: PublicOrder };
 
-export function OrderConfirmation({ storeSlug }: { storeSlug: string }) {
+export function OrderConfirmation({ storeSlug, reference }: { storeSlug: string; reference: string }) {
   const params = useParams<{ token: string }>();
   const token = typeof params.token === "string" ? params.token : "";
-  // Remount for a new credential so a previous order can never remain visible.
-  return <OrderConfirmationForToken key={token} storeSlug={storeSlug} token={token} />;
+  // Remount for new credentials so a previous order can never remain visible.
+  return <OrderConfirmationForToken key={`${reference}:${token}`} storeSlug={storeSlug} reference={reference} token={token} />;
 }
 
-function OrderConfirmationForToken({ storeSlug, token }: { storeSlug: string; token: string }) {
+function OrderConfirmationForToken({ storeSlug, reference, token }: { storeSlug: string; reference: string; token: string }) {
   const [state, setState] = useState<ConfirmationState>({ status: "loading" });
   const base = `/store/${storeSlug}`;
 
   useEffect(() => {
     let active = true;
-    getOrderConfirmation(storeSlug, token).then((result) => {
+    getOrderConfirmation(storeSlug, reference, token).then((result) => {
       if (!active) return;
       setState(result.ok ? { status: "success", order: result.data.order } : { status: "error", message: result.message });
     });
     return () => { active = false; };
-  }, [storeSlug, token]);
+  }, [storeSlug, reference, token]);
 
   if (state.status === "loading") {
     return <div className="store-confirmation-loading" aria-busy="true" aria-label="Verifying secure order confirmation"><span /><span /><span /></div>;
@@ -56,7 +56,7 @@ function OrderConfirmationForToken({ storeSlug, token }: { storeSlug: string; to
         <ShieldCheck size={32} aria-hidden="true" />
         <p className="store-product-kicker">Secure confirmation · no customer details exposed</p>
         <h1>{statusLabel(state.order.status)}</h1>
-        <p>Reference <strong>{state.order.reference}</strong>. This page was verified with the private access token; a reference alone is not enough.</p>
+        <p>Reference <strong>{state.order.reference}</strong>. This page was verified with both the reference and private access token; either credential alone is not enough.</p>
       </div>
       <OrderStatusTimeline order={state.order} />
       <OrderSummary order={state.order} />

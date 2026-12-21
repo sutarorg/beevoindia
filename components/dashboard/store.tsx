@@ -18,7 +18,7 @@ function emptyStore(): SellerStore {
 }
 
 function toInput(store: SellerStore): SellerStoreInput {
-  return { slug: store.slug, displayName: store.displayName, description: store.description, logoUrl: isSavedMediaUrl(store.logoUrl) ? store.logoUrl : null, announcement: store.announcement, whatsappCountryCode: "+91", whatsappNumber: store.whatsappNumber, businessEmail: store.businessEmail, businessPhone: store.businessPhone, returnsPolicy: store.returnsPolicy, termsPolicy: store.termsPolicy, shippingPolicy: store.shippingPolicy, dispatchInfo: store.dispatchInfo, deliveryInfo: store.deliveryInfo, shippingCharges: store.shippingCharges, brand: store.brand };
+  return { slug: store.slug, displayName: store.displayName, description: store.description, logoUrl: isSavedMediaUrl(store.logoUrl) ? store.logoUrl : null, announcement: store.announcement, whatsappCountryCode: "+91", whatsappNumber: store.whatsappNumber, businessEmail: store.businessEmail, businessPhone: store.businessPhone, returnsPolicy: store.returnsPolicy, termsPolicy: store.termsPolicy, shippingPolicy: store.shippingPolicy, dispatchInfo: store.dispatchInfo, deliveryInfo: store.deliveryInfo, shippingCharges: store.shippingCharges, publicationStatus: store.publicationStatus, brand: store.brand };
 }
 
 function isStoreRecord(value: SellerStore) {

@@ -58,8 +58,13 @@ export function OrderSummary({ order }: { order: PublicOrder }) {
           </li>
         ))}
       </ul>
-      <dl><div><dt>Requested subtotal</dt><dd>{formatInr(order.subtotalMinor)}</dd></div><div><dt>Shipping</dt><dd>Seller will confirm</dd></div></dl>
-      <p className="store-form-note">The subtotal is server-returned request information, not a payment receipt. Shipping and final amount remain subject to seller confirmation.</p>
+      <dl>
+        <div><dt>Requested subtotal</dt><dd>{formatInr(order.subtotalMinor)}</dd></div>
+        {order.discountMinor ? <div><dt>Server-validated discount</dt><dd>−{formatInr(order.discountMinor)}</dd></div> : null}
+        {order.totalMinor !== undefined ? <div><dt>Request total before shipping</dt><dd>{formatInr(order.totalMinor)}</dd></div> : null}
+        <div><dt>Shipping</dt><dd>Seller will confirm</dd></div>
+      </dl>
+      <p className="store-form-note">The subtotal and any discount are server-returned request information, not a payment receipt. Shipping and final amount remain subject to seller confirmation.</p>
     </section>
   );
 }

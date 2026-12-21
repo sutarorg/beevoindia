@@ -13,7 +13,7 @@ export function isStoreImage(value: unknown): value is StoreImage {
   const image = value as Record<string, unknown>;
   return (
     typeof image.src === "string" &&
-    image.src.startsWith("/images/") &&
+    (/^\/images\/[A-Za-z0-9._/-]+$/.test(image.src) || /^\/api\/media\/[0-9a-f-]{36}$/i.test(image.src)) &&
     !image.src.startsWith("//") &&
     typeof image.alt === "string" &&
     typeof image.width === "number" &&
