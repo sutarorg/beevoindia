@@ -160,3 +160,44 @@ All sources below were fetched or inspected for this phase. They inform frontend
 - **Checkout and privacy:** required fields are full name, mobile number, address lines, locality, city, state, and Indian PIN code; email and order note are optional. Preserve input on validation/server failure and reuse one idempotency key for the intended attempt. Order references alone never grant access to customer PII.
 - **Preview gallery:** four clearly labelled showcase configurations are isolated demonstration content, not publishable themes, merchant inventory, testimonials, or a public theme picker. The production storefront has one standard renderer with bounded seller branding.
 - **SEO and performance:** eligible published store/product/collection pages may be indexable; cart, checkout, confirmation, tracking, and unpublished resources are noindex. Use responsive AVIF/WebP images with dimensions, lazy loading below the fold, and no autoplay/heavy widgets. Local tests do not establish field Core Web Vitals.
+
+## Prompt 5 super-admin research — accessed 20 December 2026
+
+These sources were fetched for the frontend-only administration phase. They guide security boundaries and accessible interaction design; they do not connect Supabase, Razorpay, a test service, or a production backend.
+
+| Source | Publisher / evidence | Decision informed |
+| --- | --- | --- |
+| https://nextjs.org/docs/app/getting-started/proxy | Next.js; page last updated 29 October 2026 | Proxy can refresh sessions and perform request-time redirects, but is not a complete session-management or authorization solution. Prompt 6 must keep authoritative checks in server code. |
+| https://nextjs.org/docs/app/guides/authentication | Next.js; living App Router authentication guide | Validate authorization before mutations and use server-side authentication/authorization rather than trusting browser state. |
+| https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs&router=app | Supabase; living SSR guide | Use per-request cookie-aware server clients and verified claims; do not trust an unverified session cookie or `getSession()` for protection. |
+| https://supabase.com/docs/guides/database/postgres/row-level-security | Supabase; living RLS guide | Enable RLS and least-privilege grants on exposed tables; service-role access bypasses RLS and must remain server-only. |
+| https://supabase.com/docs/guides/getting-started/api-keys | Supabase; living API-key guide | Publishable keys may ship to browsers; secret/service-role keys must never be exposed to the admin UI. |
+| https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html | OWASP Cheat Sheet Series | Enforce least privilege, deny by default, validate permissions on every request, and make authorization failures auditable. |
+| https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html | OWASP Cheat Sheet Series | Record security and operational events with correlation context while keeping sensitive payloads and stack traces out of admin views. |
+| https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html | OWASP Cheat Sheet Series | High-risk actions need server-side authorization and clear “what you see is what you sign” confirmation of significant target data. |
+| https://www.w3.org/WAI/WCAG22/quickref/ | W3C WAI; WCAG 2.2 living quick reference | Require keyboard operation, visible focus, labels, textual errors, name/role/value semantics, and reflow. |
+| https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html | W3C WAI; WCAG 2.2 | Keep filter, login, reason, and confirmation labels persistently visible and programmatically associated. |
+| https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html | W3C WAI; WCAG 2.2 | Identify invalid fields in text and preserve corrective context after failed actions. |
+| https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html | W3C WAI; WCAG 2.2 | Give custom tabs, dialogs, status controls, and disclosures programmatic names, roles, states, and values. |
+| https://www.w3.org/WAI/WCAG22/Understanding/reflow.html | W3C WAI; WCAG 2.2 | Support 320px reflow; data tables may scroll in two dimensions but page content and controls must remain usable. |
+| https://www.w3.org/WAI/tutorials/tables/ | W3C WAI tables tutorial | Use semantic `th`/`td` markup, captions, and header scopes; provide a mobile card alternative rather than relying on visual styling alone. |
+| https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/ | W3C WAI-ARIA Authoring Practices | Trap focus in high-risk modals, support Escape, label the dialog, and return focus to the invoking control. |
+| https://sre.google/sre-book/managing-incidents/ | Google SRE Book, chapter 14 | Use sanitized operational alerts, correlation context, clear ownership, and recovery states instead of exposing raw failures. |
+| https://razorpay.com/docs/payments/webhooks/ | Razorpay; page last modified 8 October 2026 | Webhooks are asynchronous notifications, not proof by themselves; use server-side API verification/reconciliation and never expose raw provider payloads. |
+
+### Prompt 5 frontend decisions
+
+- Only `/admin/login` and `/admin` are page routes. Workspace sections are internal tabs within `/admin`; no public registration, seller self-promotion, or hidden-URL authorization mechanism is introduced.
+- The browser never stores an `isAdmin` flag, service-role key, provider secret, raw webhook payload, card/bank/VPA data, or stack trace. A server-issued session response is the only source for the displayed operator identity and trusted Production/Staging indicator.
+- The current frontend has no Prompt 6 session or registry service. `/admin` therefore denies by default and shows a safe configuration/access state. Workspace data components are written against typed APIs but render no records or metrics until a verified server response supplies them.
+- Platform subscription receipts and seller-reported customer-order ledger entries remain separate. No MRR, platform-income total, payment-success action, or delivery claim is inferred.
+- Store lifecycle and subscription interventions require a target review, mandatory reason, impact warning, explicit final confirmation, pending/duplicate protection, and a backend-confirmed audit result. Registry role changes and deletion are not exposed.
+- Tables use semantic headers, stable server query sorting, pagination, and mobile cards. High-risk dialogs follow the WAI-ARIA modal pattern; non-destructive details use side panels.
+
+### Prompt 5 implementation evidence — 20 December 2026
+
+- The frontend now has `/admin/login` and `/admin` only, with `?section=` workspace navigation and no additional public admin page routes.
+- Real disconnected browser checks confirm zero admin API requests during login render/validation and zero operational requests on the denied protected page. The only login submission request is `POST /api/admin/login`, which returns the real `503 not_configured` boundary.
+- Unit coverage includes safe-destination rejection, verified server-session shape, distinct access failures, empty pagination, intervention validation, and the real no-store unavailable response. External server-returned destinations are rejected rather than replaced with an apparently safe fallback.
+- Real login and configuration-error captures at 390px, 768px, and 1440px are in ignored `qa/admin/`; all six report no horizontal overflow. Axe reports no WCAG A/AA violations on those pages at mobile and desktop widths.
+- Full verification after the frontend pass: typecheck, lint, unit **30/30**, production build, and Playwright **68 passed / 4 existing opt-in captures skipped**. Allowed-admin/internal-section captures and genuine authorization/mutation tests remain blocked because Prompt 6 services are disconnected; no mocks or demo admin data are used.

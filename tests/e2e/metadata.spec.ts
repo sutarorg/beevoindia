@@ -59,7 +59,7 @@ test("sitemap and robots use only canonical public URLs", async ({ request }) =>
   const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
   expect(urls.length).toBe(indexableRoutes.length);
   for (const url of urls) {
-    expect(url).not.toMatch(/\/signup|\/login|digital-products|\/api\//);
+    expect(url).not.toMatch(/\/signup|\/login|\/admin|digital-products|\/api\//);
     const path = new URL(url).pathname;
     expect(indexableRoutes).toContain(path);
     expect(url).toBe(path === "/" ? "https://beevo.in" : `https://beevo.in${path}`);
@@ -70,6 +70,7 @@ test("sitemap and robots use only canonical public URLs", async ({ request }) =>
   expect(robots).toContain("https://beevo.in/sitemap.xml");
   expect(robots).toContain("Disallow: /signup");
   expect(robots).toContain("Disallow: /login");
+  expect(robots).toContain("Disallow: /admin");
 });
 
 test("article JSON-LD does not invent unverified dates or authors", async ({ page }) => {

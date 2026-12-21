@@ -161,3 +161,39 @@ See `ROUTE_CHECKLIST.md` for route-level evidence, `DEPLOYMENT.md` for release b
 - `npm audit --omit=dev` — **0 vulnerabilities**.
 
 The complete route map, implementation notes, and Prompt 6 seller-API requirements are in `PROMPT3_HANDOFF.md`. Seller handlers remain disconnected and return `503 not_configured`; mocked browser responses are not production integration evidence.
+
+## 9. Prompt 5 super-admin frontend boundary
+
+The admin frontend uses only the page routes `/admin/login` and `/admin`; operational sections are selected with `/admin?section=…`. There is no public admin signup, browser `isAdmin` flag, email-domain authorization, self-promotion, or registry promotion/deletion control.
+
+`lib/admin/server.ts` is intentionally a deny-by-default placeholder until Prompt 6 supplies a per-request Supabase SSR client, verified Auth claims, and an exact-UUID `admin_users` lookup. The browser receives only a server-issued `AdminSession` after an allowed result. It never receives service-role credentials, secret keys, or a client authorization flag. Unauthenticated, unverified, unregistered, disabled, configuration-failure, registry-outage, and service-unavailable results remain distinct and safe.
+
+Prompt 6 must replace the disconnected catch-all boundary with verified, least-privilege handlers for:
+
+| Operation | Required server contract |
+| --- | --- |
+| `POST /api/admin/login` | Generic non-enumerating login response and a safe server-owned `/admin` destination; set/refresh the verified session server-side. |
+| `GET /api/admin/overview` | Real aggregate metrics, freshness, degraded-source list, and separate payment totals. |
+| `GET /api/admin/sellers` | Seller/store records with current lifecycle, publication, subscription, and `updatedAt` state. |
+| `PATCH /api/admin/sellers/:id/lifecycle` | Reauthorize the exact admin UUID, enforce expected current state/`updatedAt`, require reason and confirmation, persist the intervention, and return the updated seller plus audit entry. |
+| `GET /api/admin/subscriptions` | Platform subscription/access records, never seller-reported order receipts. |
+| `PATCH /api/admin/subscriptions/:id/intervention` | Enforce current state, reason, impact confirmation, and audit persistence; a manual grant is access only, never payment confirmation. |
+| `GET /api/admin/payments/platform` | Sanitized Razorpay subscription receipt diagnostics and reconciliation state. |
+| `GET /api/admin/payments/seller-reported` | Separately labelled seller-entered customer-order ledger entries; never combine with platform receipts. |
+| `GET /api/admin/contacts` | Authorized support submissions and delivery state. |
+| `GET /api/admin/email/outbox` | Sanitized provider acceptance/retry metadata; no message bodies or provider secrets. |
+| `GET /api/admin/jobs` | Sanitized job runs and retry safety. |
+| `PATCH /api/admin/jobs/:id/retry` | Enforce failed current state/`updatedAt`, side-effect warning, reason, confirmation, idempotency, and audit persistence. |
+| `GET /api/admin/webhooks` | Sanitized event/reconciliation metadata only; no raw payload, signature, token, or stack trace. |
+| `GET /api/admin/registry` | Read-only exact-UUID registry view; provisioning remains a separate audited bootstrap procedure. |
+| `GET /api/admin/audit` | Authorized audit events with actor, target, reason, state summaries, and correlation IDs. |
+
+All admin requests are same-origin, `credentials: "same-origin"`, and `cache: "no-store"`. Mutations use an idempotency key for an unchanged attempt, pending/duplicate-submit protection, shape-checked success responses, sanitized errors, and correlation IDs when supplied. The current catch-all returns `503 not_configured`; it is not a live admin service.
+
+### Prompt 5 verification status
+
+- `npm run typecheck`, `npm run lint`, and `npm test` pass; the unit suite is **30/30**.
+- `npm run build` passes with **113 static pages** plus the dynamic admin routes.
+- Full Playwright: **68 passed, 4 existing opt-in storefront captures skipped**. The four new admin browser tests use real disconnected routes only; they do not mock admin authorization or operations.
+- Real login/configuration-error captures exist at **390px, 768px, and 1440px** under ignored `qa/admin/`; `qa/admin/manifest.json` records them.
+- **Blocked:** allowed-admin and every internal-section capture, verified non-admin/unverified/disabled/registry-outage states, and failed/successful audited-action acceptance tests require genuine Prompt 6 services. No demo records, fake metrics, mock webhooks, or simulated admin session are used to fill those gaps.

@@ -62,11 +62,12 @@ test("four labelled showcase previews use isolated store chrome", async ({ page 
 test("gallery, variants, and store-scoped cart survive refresh with reversible removal", async ({ page }) => {
   await page.goto(`http://127.0.0.1:3000/store/${PRODUCT}`);
   await page.getByRole("button", { name: "Next product image" }).click();
-  await expect(page.locator(".store-gallery-controls p")).toHaveText("Image 2 of 2");
+  // Streaming can briefly retain a hidden route fallback; assert the visible UI status.
+  await expect(page.locator(".store-gallery-controls p:visible")).toHaveText("Image 2 of 2");
   await page.getByRole("button", { name: "View larger product image" }).click();
-  await expect(page.locator("dialog.store-lightbox")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Larger product image" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("dialog.store-lightbox")).not.toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Larger product image" })).not.toBeVisible();
   await page.getByRole("button", { name: "M", exact: true }).click();
   await page.getByRole("button", { name: "Add preview item to cart" }).click();
   await expect(page.locator(".store-cart-count")).toHaveText("1");

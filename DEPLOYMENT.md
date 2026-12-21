@@ -119,3 +119,9 @@ The sandbox browser could not use the default Playwright CDN download. The succe
 ## Release decision
 
 The current public and focused frontend acceptance checks are green. **Production release remains blocked by Prompt 6 Supabase/Razorpay integration, durable contact/email, and verified legal operator details.** Do not describe account creation, Razorpay checkout, customer-order payment collection, durable contact delivery, or seller dashboard activation as live capabilities.
+
+## Prompt 5 admin release boundary
+
+The Prompt 5 admin frontend is implemented as a deny-by-default boundary with `/admin/login` and `/admin`, typed operational views, responsive accessible states, and confirmed-intervention dialogs. It is **not a live super-admin deployment**. The server resolver and catch-all API remain disconnected until Prompt 6 supplies verified Supabase Auth identity, exact-UUID `admin_users` authorization, durable operational services, and audited mutations.
+
+Real disconnected-state checks pass at 390px, 768px, and 1440px, but allowed-admin/internal-section screenshots and genuine authorization/mutation acceptance tests remain blocked. Do not use demo records, fake metrics, mock webhooks, client-side admin flags, or self-provisioning to bypass that boundary. See `PROMPT6_HANDOFF.md` section 9 and ignored `qa/admin/manifest.json` for the exact evidence and open cases.
