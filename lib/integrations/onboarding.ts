@@ -15,7 +15,7 @@ export async function loadOnboardingDraft() {
 export async function saveOnboardingDraft(draft: OnboardingDraft) {
   return requestIntegration<{ draft: OnboardingDraft }>("/api/onboarding/draft", {
     method: "PUT",
-    body: JSON.stringify({ draft }),
+    body: JSON.stringify({ draft, version: draft.serverVersion ?? null }),
   });
 }
 
@@ -29,15 +29,16 @@ export async function checkStoreSlug(slug: string, signal?: AbortSignal) {
 export async function submitOnboardingDraft(draft: OnboardingDraft) {
   return requestIntegration<{ accepted: true; draft: OnboardingDraft }>("/api/onboarding/submit", {
     method: "POST",
-    body: JSON.stringify({ draft }),
+    body: JSON.stringify({ draft, version: draft.serverVersion ?? null }),
   });
 }
 
 /** Only the plan id is sent. Amount and currency are server-controlled. */
-export async function createSubscriptionOrder(planId: PlanId) {
+export async function createSubscriptionOrder(planId: PlanId, idempotencyKey?: string) {
   return requestIntegration<SubscriptionOrder>("/api/onboarding/payment/order", {
     method: "POST",
     body: JSON.stringify({ planId }),
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
   });
 }
 

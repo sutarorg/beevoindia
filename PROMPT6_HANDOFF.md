@@ -2,9 +2,18 @@
 
 **Date:** 20 December 2026 (UTC)
 
-**Current phase:** frontend-only seller account, onboarding, subscription-payment, 35-route seller dashboard, and four illustrative customer-storefront previews.
+**Current phase:** Prompt 6 backend, seller, storefront, private-media, and admin implementation drafts, on top of the seller account, onboarding, subscription-payment, 35-route seller dashboard, and illustrative storefront previews.
 
-**Integration status:** Supabase and Razorpay are not connected. The same-origin auth, onboarding, seller, and customer-order API handlers deliberately return `503` with `code: "not_configured"`; no real account, email, store, slug, seller record, customer order, payment, WhatsApp message, or entitlement is created.
+**Integration status:** Supabase, Razorpay, R2, and Resend are not connected to live services in this workspace. The same-origin handlers now contain draft implementations and explicit unavailable/error states; they are not evidence that a real account, email, store, slug, seller record, customer order, payment, WhatsApp message, or entitlement has been created.
+
+**Current verification checkpoint (20 December 2026 UTC):** `npm run typecheck`, `npm run lint`, and `npm test` pass (**41/41**). `npm run build` passes with **105 static pages** plus dynamic routes. The disposable PGlite/Auth-stub migration fixture passes **1/1**, including hash-only checkout replay and admin recovery scenarios. No live Supabase/PostgREST/RLS, Razorpay, R2, Resend, deployment, Playwright, or E2E verification has occurred; **release remains NOT READY**.
+
+The detailed requirements and historical QA below are retained for context. Current implementation notes are:
+
+- Migrations `20261221000000` through `20261221000005` are drafts. `000005` adds the service-role-only, audited admin subscription-order recovery RPC.
+- Customer checkout stores only a blinded token hash. The server derives a replay-stable token from the required `STORE_TOKEN_PEPPER`, store ID, and idempotency key; the raw token is not sent to or retained by the checkout RPC. Confirmation/tracking use POST bodies, not token-bearing API query strings.
+- Admin recovery is available at `GET /api/admin/subscription-orders` and `PATCH /api/admin/subscription-orders/:id/reconcile`. The route verifies the admin session and fetches Razorpay data; the database function enforces provider/order consistency, optimistic versions, idempotency, and audit persistence. A paid order without a payment ID remains in reconciliation.
+- Live provider/database compatibility, secret rotation, RLS/grants, webhook behavior, and all real success/error/retry paths remain release blockers.
 
 ## 1. Non-negotiable product boundaries
 
@@ -93,7 +102,7 @@ All same-origin customer handlers currently return `503 not_configured` with `Ca
 | --- | --- |
 | `GET /api/store/v1/stores/:slug/products/:productId` | Return the active public product, its variants, and server-owned INR prices/availability. Invalid, inactive, or missing records must not reveal draft/private seller data. |
 | `POST /api/store/v1/stores/:slug/checkout-intents` | Guest request with `{ items: [{ productId, variantId, quantity }], customer }` and `Idempotency-Key`. Authenticate nothing as a requirement for guest ordering, but validate every field server-side; ignore browser prices/totals/shipping/payment fields; re-price authoritative product/variant/quantity data; calculate any supported shipping on the server; atomically persist the order and a `request_saved` event; return a new `PublicOrder` plus high-entropy `accessToken`. Use an atomic unique constraint to make retries with the same key and payload return the original result without creating a duplicate. |
-| `GET /api/store/v1/stores/:slug/orders/:reference?token=...` | Require both reference and a high-entropy private token; look up using a blinded/indexed token hash rather than raw tokens where practical. Compare tokens with a timing-safe server method. Invalid, expired, unauthorized, and not-found outcomes must share the frontend’s generic non-enumerating response. Never log raw tokens or include customer fields in error responses. |
+| `POST /api/store/v1/stores/:slug/orders/confirmation` | Require both reference and a high-entropy private token in the body; look up using the blinded/indexed token hash. The draft derives a replay-stable token from `STORE_TOKEN_PEPPER`, store ID, and idempotency key, and never stores/sends the raw token to the checkout RPC. Compare tokens with a timing-safe server method. Invalid, expired, unauthorized, and not-found outcomes share the frontend’s generic non-enumerating response. |
 | `POST /api/store/v1/stores/:slug/orders/:reference/track` | Accept reference plus token in the request body (never URL/query), apply the same authorization and generic failure behavior, and return only the public order/event state needed by tracking. Rate-limit lookup attempts. |
 | WhatsApp handoff | Generate only a server-issued `https://wa.me/<seller-number>` URL with no customer data in query or fragment. The browser may open that URL, but the saved request remains separate from WhatsApp. Opening does not prove sending/delivery/reading; record any actual message/handoff event only from confirmed provider data. |
 
@@ -179,6 +188,8 @@ Prompt 6 must replace the disconnected catch-all boundary with verified, least-p
 | `GET /api/admin/subscriptions` | Platform subscription/access records, never seller-reported order receipts. |
 | `PATCH /api/admin/subscriptions/:id/intervention` | Enforce current state, reason, impact confirmation, and audit persistence; a manual grant is access only, never payment confirmation. |
 | `GET /api/admin/payments/platform` | Sanitized Razorpay subscription receipt diagnostics and reconciliation state. |
+| `GET /api/admin/subscription-orders` | Durable subscription intents/orders, including unresolved provider attachments; no raw provider payloads. |
+| `PATCH /api/admin/subscription-orders/:id/reconcile` | Admin-supplied provider IDs plus fresh server-side Razorpay verification, optimistic version/idempotency checks, and an audited recovery result. |
 | `GET /api/admin/payments/seller-reported` | Separately labelled seller-entered customer-order ledger entries; never combine with platform receipts. |
 | `GET /api/admin/contacts` | Authorized support submissions and delivery state. |
 | `GET /api/admin/email/outbox` | Sanitized provider acceptance/retry metadata; no message bodies or provider secrets. |

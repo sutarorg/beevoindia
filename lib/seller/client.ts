@@ -21,8 +21,20 @@ export function sellerSend<T>(
   });
 }
 
-/** Media uses multipart form data; entered product data is never sent as a credential. */
-export async function sellerUpload<T>(path: string, file: File): Promise<IntegrationResult<T>> {
+const uploadKeys = new WeakMap<File, string>();
+
+function uploadIdempotencyKey(file: File, explicit?: string): string {
+  if (explicit) return explicit;
+  const existing = uploadKeys.get(file);
+  if (existing) return existing;
+  const key = globalThis.crypto.randomUUID();
+  uploadKeys.set(file, key);
+  return key;
+}
+
+/** Media uses multipart form data; entered product data is never sent as a credential.
+ * A selected File keeps the same key across retries, while a new selection gets a new key. */
+export async function sellerUpload<T>(path: string, file: File, idempotencyKey?: string): Promise<IntegrationResult<T>> {
   try {
     const form = new FormData();
     form.append("file", file);
@@ -30,6 +42,7 @@ export async function sellerUpload<T>(path: string, file: File): Promise<Integra
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
+      headers: { "Idempotency-Key": uploadIdempotencyKey(file, idempotencyKey) },
       body: form,
     });
     const payload: unknown = await response.json().catch(() => null);

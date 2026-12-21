@@ -10,6 +10,8 @@ import type {
   AdminSellerReportedPayment,
   AdminSubscriptionInterventionResult,
   AdminSubscriptionListItem,
+  AdminSubscriptionOrder,
+  AdminSubscriptionOrderReconcileResult,
   AdminWebhookEvent,
 } from "./contracts";
 import { isAdminAuthUserId, isRecord, parseAdminAuditEvent, parseAdminList } from "./validation";
@@ -56,27 +58,29 @@ function oneOf<T extends string>(value: unknown, values: readonly T[]): T | null
 }
 
 export function parseAdminSeller(value: unknown): AdminSellerListItem | null {
-  if (!isRecord(value) || !isRecord(value.store) || !isRecord(value.subscription)) return null;
+  if (!isRecord(value) || !isRecord(value.subscription) || value.store !== null && !isRecord(value.store)) return null;
   const id = text(value.id, 160);
   const sellerName = text(value.sellerName, 240);
   const sellerEmail = text(value.sellerEmail, 320);
   const emailVerified = booleanValue(value.emailVerified);
   const lifecycleStatus = oneOf(value.lifecycleStatus, ["active", "suspended", "archived"] as const);
-  const storeId = text(value.store.id, 160);
-  const slug = text(value.store.slug, 120);
-  const displayName = text(value.store.displayName, 240);
-  const storeLifecycle = oneOf(value.store.lifecycleStatus, ["active", "suspended", "archived"] as const);
-  const publicationStatus = oneOf(value.store.publicationStatus, ["draft", "published", "archived"] as const);
+  const store = value.store === null ? null : value.store as Record<string, unknown>;
+  const storeId = store ? text(store.id, 160) : null;
+  const slug = store ? text(store.slug, 120) : null;
+  const displayName = store ? text(store.displayName, 240) : null;
+  const storeLifecycle = store ? oneOf(store.lifecycleStatus, ["active", "suspended", "archived"] as const) : null;
+  const publicationStatus = store ? oneOf(store.publicationStatus, ["draft", "published", "archived"] as const) : null;
   const planId = value.subscription.planId === null ? null : plan(value.subscription.planId);
-  const subscriptionStatus = oneOf(value.subscription.status, ["none", "pending", "active", "expired", "manual_grant", "reconciliation"] as const);
+  const subscriptionStatus = oneOf(value.subscription.status, ["none", "pending", "active", "expired", "manual_grant", "failed", "reconciliation"] as const);
   const expiresAt = nullableDate(value.subscription.expiresAt);
   const accessSource = oneOf(value.subscription.accessSource, ["none", "razorpay_verified", "manual_admin_grant"] as const);
   const createdAt = date(value.createdAt);
   const updatedAt = date(value.updatedAt);
-  if (!id || !sellerName || !sellerEmail || !isValidEmail(sellerEmail) || emailVerified === null || !lifecycleStatus || !storeId || !slug || !displayName || !storeLifecycle || !publicationStatus || value.subscription.planId !== null && !planId || !subscriptionStatus || expiresAt === undefined || !accessSource || !createdAt || !updatedAt || !Array.isArray(value.issues) || value.issues.some((issue) => typeof issue !== "string" || issue.length > 500)) return null;
+  const invalidStore = store !== null && (!storeId || !slug || !displayName || !storeLifecycle || !publicationStatus);
+  if (!id || !sellerName || !sellerEmail || !isValidEmail(sellerEmail) || emailVerified === null || !lifecycleStatus || invalidStore || value.subscription.planId !== null && !planId || !subscriptionStatus || expiresAt === undefined || !accessSource || !createdAt || !updatedAt || !Array.isArray(value.issues) || value.issues.some((issue) => typeof issue !== "string" || issue.length > 500)) return null;
   return {
     id, sellerName, sellerEmail, emailVerified, lifecycleStatus,
-    store: { id: storeId, slug, displayName, lifecycleStatus: storeLifecycle, publicationStatus },
+    store: store && storeId && slug && displayName && storeLifecycle && publicationStatus ? { id: storeId, slug, displayName, lifecycleStatus: storeLifecycle, publicationStatus } : null,
     subscription: { planId, status: subscriptionStatus, expiresAt, accessSource },
     issues: value.issues as string[], createdAt, updatedAt,
   };
@@ -88,7 +92,7 @@ export function parseAdminSubscription(value: unknown): AdminSubscriptionListIte
   const sellerId = text(value.sellerId, 160);
   const storeSlug = text(value.storeSlug, 120);
   const planId = plan(value.planId);
-  const status = oneOf(value.status, ["none", "pending", "active", "expired", "manual_grant", "reconciliation"] as const);
+  const status = oneOf(value.status, ["none", "pending", "active", "expired", "manual_grant", "failed", "reconciliation"] as const);
   const startsAt = nullableDate(value.startsAt);
   const endsAt = nullableDate(value.endsAt);
   const paymentState = oneOf(value.paymentState, ["verified", "pending", "failed", "not_applicable", "reconciliation"] as const);
@@ -111,6 +115,29 @@ export function parseAdminPlatformPayment(value: unknown): AdminPlatformPayment 
   const reconciliationStatus = oneOf(value.reconciliationStatus, ["not_required", "pending", "required", "complete"] as const);
   if (!id || value.provider !== "razorpay" || providerPaymentId === null || amountMinor === null || value.currency !== "INR" || !status || !receivedAt || processedAt === undefined || !reconciliationStatus) return null;
   return { id, provider: "razorpay", ...(providerPaymentId ? { providerPaymentId } : {}), amountMinor, currency: "INR", status, receivedAt, processedAt, reconciliationStatus };
+}
+
+export function parseAdminSubscriptionOrder(value: unknown): AdminSubscriptionOrder | null {
+  if (!isRecord(value)) return null;
+  const id = text(value.id, 160);
+  const sellerId = text(value.sellerId, 160);
+  const storeSlug = text(value.storeSlug, 120);
+  const planId = plan(value.planId);
+  const status = oneOf(value.status, ["pending", "verified", "failed", "expired", "reconciliation"] as const);
+  const providerOrderId = optionalText(value.providerOrderId, 160);
+  const providerPaymentId = optionalText(value.providerPaymentId, 160);
+  const amountMinor = numberValue(value.amountMinor);
+  const createdAt = date(value.createdAt);
+  const updatedAt = date(value.updatedAt);
+  if (!id || !sellerId || !storeSlug || !planId || !status || providerOrderId === null || providerPaymentId === null || amountMinor === null || amountMinor <= 0 || value.currency !== "INR" || !createdAt || !updatedAt) return null;
+  return { id, sellerId, storeSlug, planId, status, providerOrderId: providerOrderId ?? null, providerPaymentId: providerPaymentId ?? null, amountMinor, currency: "INR", createdAt, updatedAt };
+}
+
+export function parseAdminSubscriptionOrderReconcileResult(value: unknown): AdminSubscriptionOrderReconcileResult | null {
+  if (!isRecord(value)) return null;
+  const order = parseAdminSubscriptionOrder(value.order);
+  const audit = parseAdminAuditEvent(value.audit);
+  return order && audit ? { order, audit } : null;
 }
 
 export function parseAdminSellerReportedPayment(value: unknown): AdminSellerReportedPayment | null {

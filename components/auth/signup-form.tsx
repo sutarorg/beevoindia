@@ -42,6 +42,12 @@ export function SignupForm() {
         router.push("/verify-email");
         return;
       }
+      if (result.ok && result.data?.verificationRequired === false) {
+        // Supabase may auto-confirm a new email. That is a verified identity,
+        // but onboarding still goes through the normal login/account resolver.
+        router.push(result.data.destination);
+        return;
+      }
       if (result.ok) {
         setFormError("The account response did not confirm email verification. No onboarding access was granted; please log in to continue.");
       } else {

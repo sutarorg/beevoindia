@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { NextRequest } from "next/server";
+import { PATCH } from "../app/api/admin/[...path]/route";
 import { ADMIN_SECTIONS } from "../lib/admin/sections";
-import { parseAdminRegistryEntry } from "../lib/admin/parsers";
+import { parseAdminRegistryEntry, parseAdminSeller, parseAdminSubscription, parseAdminSubscriptionOrder, parseAdminSubscriptionOrderReconcileResult } from "../lib/admin/parsers";
 import {
   parseAdminAccessResult,
   parseAdminAuditEvent,
@@ -64,6 +66,40 @@ test("admin list parsing preserves a genuine empty page and rejects malformed ro
   assert.equal(parseAdminList({ items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: -1 }, freshness: "2026-12-20T00:00:00.000Z" }), null);
 });
 
+test("admin seller and subscription DTOs preserve incomplete onboarding and failed states", () => {
+  const seller = {
+    id: "seller-test", sellerName: "Test Seller", sellerEmail: "seller@example.com", emailVerified: true,
+    lifecycleStatus: "active", store: null,
+    subscription: { planId: null, status: "none", expiresAt: null, accessSource: "none" },
+    issues: ["No store has been created; onboarding is incomplete."], createdAt: "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z",
+  };
+  assert.equal(parseAdminSeller(seller)?.store, null);
+  assert.equal(parseAdminSeller({ ...seller, store: { id: "store-test" } }), null);
+  const subscription = {
+    id: "subscription-test", sellerId: "seller-test", storeSlug: "test-store", planId: "month", status: "failed",
+    startsAt: null, endsAt: null, paymentState: "failed", accessSource: "none", updatedAt: "2026-12-20T00:00:00.000Z",
+  };
+  assert.equal(parseAdminSubscription(subscription)?.status, "failed");
+  assert.equal(parseAdminSubscription({ ...subscription, status: "unknown" }), null);
+});
+
+test("admin subscription-order recovery DTOs preserve unresolved state and audit requirements", () => {
+  const order = {
+    id: "order-test", sellerId: "seller-test", storeSlug: "test-store", planId: "month", status: "reconciliation",
+    providerOrderId: null, providerPaymentId: null, amountMinor: 29900, currency: "INR",
+    createdAt: "2026-12-20T00:00:00.000Z", updatedAt: "2026-12-20T00:00:00.000Z",
+  };
+  assert.equal(parseAdminSubscriptionOrder(order)?.providerOrderId, null);
+  assert.equal(parseAdminSubscriptionOrder({ ...order, amountMinor: 29900.5 }), null);
+  const audit = {
+    id: "audit-test", actorAuthUserId: testAuthId, actorEmail: "admin@example.com", action: "subscription.order_reconcile",
+    targetType: "subscription_order", targetId: "order-test", targetLabel: "order_test", reason: "Provider dashboard evidence",
+    occurredAt: "2026-12-20T00:00:00.000Z", beforeSummary: null, afterSummary: null, correlationId: "corr-test",
+  };
+  assert.equal(parseAdminSubscriptionOrderReconcileResult({ order, audit })?.order.status, "reconciliation");
+  assert.equal(parseAdminSubscriptionOrderReconcileResult({ order, audit: { ...audit, actorAuthUserId: "invalid" } }), null);
+});
+
 test("admin intervention validation requires a reason and explicit confirmation", () => {
   assert.match(validateAdminReason("short") ?? "", /at least 10/);
   assert.equal(validateAdminReason("A documented operational reason"), null);
@@ -76,6 +112,28 @@ test("admin intervention validation requires a reason and explicit confirmation"
 test("all requested admin sections are present exactly once", () => {
   assert.deepEqual(ADMIN_SECTIONS.map((section) => section.id), ["overview", "sellers", "subscriptions", "payments", "contacts", "email", "jobs", "webhooks", "registry", "audit"]);
   assert.equal(new Set(ADMIN_SECTIONS.map((section) => section.id)).size, ADMIN_SECTIONS.length);
+});
+
+test("admin subscription-order recovery is explicitly unavailable without provider configuration", async () => {
+  const keys = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"] as const;
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
+  for (const key of keys.slice(2)) delete process.env[key];
+  const id = "11111111-1111-4111-8111-111111111111";
+  const request = new NextRequest(`http://test.local/api/admin/subscription-orders/${id}/reconcile`, { method: "PATCH", body: "{}", headers: { "Content-Type": "application/json" } });
+  try {
+    const response = await PATCH(request, { params: Promise.resolve({ path: ["subscription-orders", id, "reconcile"] }) });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).code, "not_configured");
+    assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+  } finally {
+    for (const key of keys) {
+      const value = previous[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test("the real disconnected admin boundary is no-store and does not expose diagnostics", async () => {

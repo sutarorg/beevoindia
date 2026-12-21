@@ -5,7 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 const STORE = "clothing-preview";
 const PRODUCT = `${STORE}/product/linen-everyday-shirt`;
 const TOKEN = "a".repeat(32);
-const REFERENCE = "BEV-TEST-1001";
+const REFERENCE = "BEV-AAAAAAAAAAAA";
 
 const order = {
   orderId: "order-test-1",
@@ -158,7 +158,7 @@ test("valid server states keep saved, WhatsApp, message, and seller confirmation
   (await popup).close();
   await expect(page.getByText("WhatsApp was opened. This does not confirm that a message was sent, delivered, or read.", { exact: false })).toBeVisible();
   await page.getByRole("link", { name: /View secure confirmation/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/order/${TOKEN}$`));
+  await expect(page).toHaveURL(new RegExp(`/order/${TOKEN}\\?reference=${REFERENCE}$`));
   await expect(page.locator(".store-success-heading h1")).toHaveText("Message sent");
   await expect(page.locator(".store-status-steps")).toContainText("Seller confirmed");
   await expect(page.locator(".store-status-steps")).toContainText("Not reported yet");
@@ -196,7 +196,7 @@ test("private and showcase routes are noindex without customer metadata or JSON-
     `/store/${STORE}/cart`,
     `/store/${STORE}/checkout`,
     `/store/${STORE}/track`,
-    `/store/${STORE}/order/${TOKEN}`,
+    `/store/${STORE}/order/${TOKEN}?reference=${REFERENCE}`,
     `/store/${STORE}/product/linen-everyday-shirt`,
   ];
   for (const route of routes) {
@@ -215,7 +215,7 @@ test("storefront routes reflow without horizontal overflow at 320px", async ({ p
     `/store/${STORE}/product/linen-everyday-shirt`,
     `/store/${STORE}/cart`,
     `/store/${STORE}/checkout`,
-    `/store/${STORE}/order/${TOKEN}`,
+    `/store/${STORE}/order/${TOKEN}?reference=${REFERENCE}`,
     `/store/${STORE}/track`,
   ];
   for (const route of routes) {
@@ -243,7 +243,7 @@ test("axe checks pass for all seven storefront route types at mobile and desktop
     `/store/${STORE}/product/linen-everyday-shirt`,
     `/store/${STORE}/cart`,
     `/store/${STORE}/checkout`,
-    `/store/${STORE}/order/${TOKEN}`,
+    `/store/${STORE}/order/${TOKEN}?reference=${REFERENCE}`,
     `/store/${STORE}/track`,
   ];
   const failures: unknown[] = [];

@@ -44,6 +44,8 @@ export type OnboardingDraft = {
   plan: PlanId | null;
   paymentOrderId: string | null;
   updatedAt: string | null;
+  /** Server draft version for optimistic concurrency; never a credential. */
+  serverVersion?: number;
 };
 
 export type IntegrationFailureCode =
@@ -82,9 +84,9 @@ export type SignupInput = {
   consent: true;
 };
 
-export type SignupResult = {
-  verificationRequired: true;
-};
+export type SignupResult =
+  | { verificationRequired: true }
+  | { verificationRequired: false; destination: "/login" };
 
 export type LoginInput = {
   email: string;

@@ -41,6 +41,14 @@ export function SubscriptionPayment() {
   const busyRef = useRef(false);
   const verifyRef = useRef(false);
   const statusRef = useRef(false);
+  const orderKeyRef = useRef<{ plan: string; key: string } | null>(null);
+
+  function orderKey(plan: string) {
+    if (orderKeyRef.current?.plan === plan) return orderKeyRef.current.key;
+    const key = window.crypto.randomUUID();
+    orderKeyRef.current = { plan, key };
+    return key;
+  }
 
   const applyPaymentResult = useCallback((result: PaymentStatusResult | undefined, expectedOrderId: string) => {
     if (!result || result.orderId !== expectedOrderId) {
@@ -49,6 +57,7 @@ export function SubscriptionPayment() {
       return;
     }
     if (result.status === "verified" && result.entitlement === "active") {
+      orderKeyRef.current = null;
       setView("verified");
       setNotice({ tone: "success", title: "Payment verified", message: "Your BEEVO subscription is active. Continue to the seller dashboard." });
     } else if (result.status === "pending") {
@@ -58,6 +67,9 @@ export function SubscriptionPayment() {
       setView("reconciliation");
       setNotice({ tone: "warning", title: "Reconciliation needed", message: "The payment needs server reconciliation. Do not pay again until its status is checked." });
     } else {
+      // A server-confirmed failed payment may be followed by a new order.
+      // Pending/reconciliation states deliberately retain the original key.
+      orderKeyRef.current = null;
       setView("failed");
       setNotice({ tone: "error", title: "Payment not verified", message: "The payment failed or could not be verified. Your draft and selected plan are preserved." });
     }
@@ -149,7 +161,7 @@ export function SubscriptionPayment() {
     setNotice(null);
     try {
       // The browser sends only planId. The server owns amount, currency, and order creation.
-      const result = await createSubscriptionOrder(draft.plan);
+      const result = await createSubscriptionOrder(draft.plan, orderKey(draft.plan));
       if (!result.ok) {
         setView("failed");
         setNotice({ tone: "error", title: "Order not created", message: integrationErrorMessage(result, "We couldn't create the subscription order. Your draft and plan are preserved; try again.") });

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, PackageOpen, ShieldCheck } from "lucide-react";
 import { ProductCard } from "@/components/store/product-card";
-import { getShowcaseStore, SHOWCASE_STORES } from "@/lib/store/showcase";
+import { SHOWCASE_STORES } from "@/lib/store/showcase";
+import { resolveStore } from "@/lib/backend/store-service";
 import { pageMetadata } from "@/lib/metadata";
 
 export function generateStaticParams() {
@@ -13,21 +14,21 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const store = getShowcaseStore(slug);
+  const store = await resolveStore(slug);
   if (!store) return { title: "Store not found", robots: { index: false, follow: false } };
   return {
     ...pageMetadata({
-      title: `${store.name} — Showcase preview`,
-      description: `${store.description} Illustrative products only; no live inventory or customer-order payments.`,
+      title: store.serverBacked ? `${store.name} — Independent store` : `${store.name} — Showcase preview`,
+      description: store.serverBacked ? store.description : `${store.description} Illustrative products only; no live inventory or customer-order payments.`,
       path: `/store/${store.slug}`,
     }),
-    robots: { index: false, follow: false },
+    robots: store.serverBacked ? { index: true, follow: true } : { index: false, follow: false },
   };
 }
 
 export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const store = getShowcaseStore(slug);
+  const store = await resolveStore(slug);
   if (!store) notFound();
   const firstCollection = store.collections[0];
   return (

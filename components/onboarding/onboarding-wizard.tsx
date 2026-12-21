@@ -177,6 +177,10 @@ export function OnboardingWizard() {
     setNotice("");
     const result = await saveOnboardingDraft(draftRef.current);
     if (result.ok && isOnboardingDraft(result.data?.draft)) {
+      const synced = result.data.draft;
+      draftRef.current = synced;
+      setDraft(synced);
+      persistOnboardingDraft(synced);
       setSyncState("saved");
     } else {
       setSyncState("error");
@@ -249,6 +253,12 @@ export function OnboardingWizard() {
         step !== 5 || (result.data && "accepted" in result.data && result.data.accepted === true)
       );
       if (confirmed) {
+        const synced = result.data?.draft;
+        if (synced && isOnboardingDraft(synced)) {
+          draftRef.current = synced;
+          setDraft(synced);
+          persistOnboardingDraft(synced);
+        }
         setSyncState("saved");
         if (step === 5) setSubmission("saved");
       } else {

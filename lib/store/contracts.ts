@@ -1,8 +1,9 @@
 export const STORE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const STORE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
+export const ORDER_REFERENCE_PATTERN = /^BEV-[A-F0-9]{12}$/;
 
 export type StoreSource = "showcase" | "server";
-export type StoreCategory = "clothing" | "jewellery" | "home" | "beauty";
+export type StoreCategory = "clothing" | "jewellery" | "home" | "beauty" | "handmade" | "food" | "other-physical";
 export type VariantAvailability = "available" | "unavailable" | "unknown";
 
 export type StoreImage = {
@@ -101,10 +102,12 @@ export type CheckoutItemInput = {
 export type CheckoutIntentInput = {
   items: CheckoutItemInput[];
   customer: CheckoutCustomer;
+  /** Optional server-validated seller discount code; never a browser amount. */
+  discountCode?: string;
 };
 
-export type OrderEventType = "request_saved" | "whatsapp_opened" | "message_sent" | "seller_confirmed";
-export type OrderStatus = OrderEventType | "cancelled";
+export type OrderEventType = "request_saved" | "whatsapp_opened" | "message_sent" | "seller_confirmed" | "cancelled";
+export type OrderStatus = OrderEventType;
 
 export type OrderEvent = {
   type: OrderEventType;
@@ -132,6 +135,9 @@ export type PublicOrder = {
   createdAt: string;
   items: PublicOrderItem[];
   subtotalMinor: number;
+  /** Present for discounted server-backed orders; absent in legacy fixtures. */
+  discountMinor?: number;
+  totalMinor?: number;
   shippingStatus: "seller_confirmation_required";
   events: OrderEvent[];
 };

@@ -889,6 +889,13 @@
   line-height: 1.45;
 }
 
+.store-field-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
 .store-lightbox {
   width: min(92vw, 760px);
   max-width: none;

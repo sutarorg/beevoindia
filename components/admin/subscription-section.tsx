@@ -58,7 +58,7 @@ const columns: AdminColumn<AdminSubscriptionListItem>[] = [
   { key: "ends", label: "Ends", sortValue: (item) => item.endsAt, render: (item) => <time dateTime={item.endsAt ?? undefined}>{formatAdminDate(item.endsAt)}</time> },
   { key: "updated", label: "Updated", sortValue: (item) => item.updatedAt, render: (item) => <time dateTime={item.updatedAt}>{formatAdminDate(item.updatedAt)}</time> },
 ];
-const filters: AdminFilterField[] = [{ name: "search", label: "Search subscription", type: "search", placeholder: "Store or subscription ID" }, { name: "status", label: "Access state", type: "select", options: ["none", "pending", "active", "expired", "manual_grant", "reconciliation"].map((value) => ({ value, label: value.replaceAll("_", " ") })) }];
+const filters: AdminFilterField[] = [{ name: "search", label: "Search subscription", type: "search", placeholder: "Store or subscription ID" }, { name: "status", label: "Access state", type: "select", options: ["none", "pending", "active", "expired", "manual_grant", "failed", "reconciliation"].map((value) => ({ value, label: value.replaceAll("_", " ") })) }];
 
 export function AdminSubscriptionSection() {
   const [selected, setSelected] = useState<AdminSubscriptionListItem | null>(null);

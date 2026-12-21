@@ -104,8 +104,7 @@ function OrderTimeline({ order }: { order: SellerOrder }) {
 function WhatsAppHandoff({ order }: { order: SellerOrder }) {
   const phone = order.phone.replace(/\D/g, "");
   if (!phone) return <p className="seller-fine-print">A valid customer phone number is required before a WhatsApp handoff can be created.</p>;
-  const message = `Order request ${order.reference}: ${order.items.map((item) => `${item.productName}${item.variantLabel ? ` (${item.variantLabel})` : ""} × ${item.quantity}`).join(", ")}. Requested value ${formatINR(order.requestedTotal)}.`;
-  return <div className="seller-whatsapp"><MessageCircle size={20} aria-hidden="true" /><div><strong>Continue on WhatsApp</strong><p>Open a handoff with the saved order snapshot. This does not confirm sending, delivery, reading, or payment.</p><a href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" className="seller-button seller-button-secondary">Open WhatsApp<ExternalLink size={15} aria-hidden="true" /></a></div></div>;
+  return <div className="seller-whatsapp"><MessageCircle size={20} aria-hidden="true" /><div><strong>Continue on WhatsApp</strong><p>Open WhatsApp and use the saved order snapshot manually. Customer details are not placed in the URL. Opening does not confirm sending, delivery, reading, or payment.</p><a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer" className="seller-button seller-button-secondary">Open WhatsApp<ExternalLink size={15} aria-hidden="true" /></a></div></div>;
 }
 
 function PaymentForm({ order, onChanged }: { order: SellerOrder; onChanged: () => void }) {
