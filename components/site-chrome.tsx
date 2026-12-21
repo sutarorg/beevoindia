@@ -13,6 +13,7 @@ const focusedRoutes = [
   "/onboarding",
   "/dashboard",
   "/store",
+  "/admin",
 ] as const;
 
 function isFocusedRoute(pathname: string) {

@@ -101,3 +101,22 @@ Prompt 2's frontend is implemented for this phase. It is not a live account or p
 - Dashboard-specific checks: **35/35** routes have one H1 and no 320px overflow; axe passed **35 mobile + 7 representative desktop** routes; **105 full-page + 105 viewport** captures were reviewed at mobile/tablet/desktop.
 - Four focused seller regressions passed for incomplete confirmations, bounded discounts, order-transition refresh, and local-media URL exclusion.
 - Seller handlers remain `503 not_configured`; no live seller backend, payment, or entitlement is claimed. See `PROMPT3_HANDOFF.md` for implementation and Prompt 6 boundaries.
+
+## Prompt 5 super-admin frontend
+
+| Route / area | Implementation | Real evidence available now | Blocked acceptance |
+| --- | --- | --- | --- |
+| `/admin/login` | Responsive restricted login, labelled fields, password reveal, safe `next`, generic non-enumerating failures, explicit disconnected-service state | Captured at 390px, 768px, and 1440px; no pre-session admin API requests; real disconnected login test and axe passed | Genuine verified/non-admin/unverified/disabled login outcomes require Prompt 6 Auth and registry services |
+| `/admin` | Server access boundary, distinct deny-by-default states, server-issued session contract, responsive section shell | Configuration-unavailable state captured at all three widths; no operational API request is made without an allowed session | Unauthenticated redirect and allowed-admin workspace require a real server resolver/session |
+| `?section=overview` | Real aggregate metrics, degraded-source messaging, recent activity, separate payment totals | Typed parser and empty/error states implemented; no records or metrics are fabricated | Allowed-admin overview capture and genuine aggregate verification |
+| `?section=sellers` | Seller/store table, filters, detail panel, confirmed lifecycle dialog | Typed resource/mutation boundaries and validation tests; no demo seller records | Genuine seller records, failed-action and successful-audited-action tests |
+| `?section=subscriptions` | Subscription table, detail panel, access-only intervention dialog | Reason/impact/confirmation/pending contracts implemented | Genuine subscription state, payment distinction, and audited interventions |
+| `?section=payments` | Separate platform Razorpay and seller-reported order ledgers | Separate typed endpoints and explicit labels; no blended totals | Genuine receipts/ledger data and reconciliation states |
+| `?section=contacts` | Support table, filters, text-safe detail panel | Typed resource and explicit empty/error states | Genuine contact records and delivery outcomes |
+| `?section=email` | Outbox table and sanitized delivery detail | Typed resource; no message bodies or provider secrets | Genuine outbox/retry states |
+| `?section=jobs` | Job table, sanitized detail, safe retry dialog | Current-state/reason/confirmation/idempotency contracts implemented | Genuine failed-job retry and audit acceptance |
+| `?section=webhooks` | Sanitized event and reconciliation diagnostics | Read-only typed view; no raw payload or demo webhook | Genuine webhook outage/reconciliation states |
+| `?section=registry` | Read-only exact-UUID registry view | No promotion, deletion, signup, or self-provisioning controls | Genuine registry entries/outage and controlled bootstrap procedure |
+| `?section=audit` | Actor/action/target/reason/state/correlation detail view | Typed audit parser and explicit empty/error states | Genuine successful and failed audited-action entries |
+
+**Prompt 5 QA:** typecheck, lint, unit **30/30**, production build, and full Playwright **68 passed / 4 existing opt-in captures skipped** pass. Four new admin browser tests use real disconnected routes only. Real login/configuration-error PNGs and `manifest.json` are in ignored `qa/admin/`; internal-section and genuine authorization/mutation captures remain blocked rather than filled with mocks or demo data.

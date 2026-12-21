@@ -54,5 +54,5 @@ test("contact boundary never reports durable acceptance without a server", async
 test("sitemap excludes auth, legacy digital products, and private routes", () => {
   const urls = sitemap().map((entry) => entry.url);
   assert.ok(urls.includes("https://beevo.in"));
-  assert.ok(!urls.some((url) => url.includes("/signup") || url.includes("/login") || url.includes("digital-products") || url.includes("/api/")));
+  assert.ok(!urls.some((url) => url.includes("/signup") || url.includes("/login") || url.includes("/admin") || url.includes("digital-products") || url.includes("/api/")));
 });
