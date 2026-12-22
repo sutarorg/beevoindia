@@ -230,7 +230,7 @@ export function CheckoutView({ storeSlug, serverBacked }: { storeSlug: string; s
         <button type="submit" className="store-button store-button-primary store-full-width" disabled={submitting}>
           {submitting ? "Checking secure request…" : "Save order request"}<ArrowRight size={17} aria-hidden="true" />
         </button>
-        <p className="store-form-note"><LockKeyhole size={15} aria-hidden="true" />No payment details are requested. The seller confirms availability, final amount, and shipping before any payment arrangement.</p>
+        <p className="store-form-note"><LockKeyhole size={15} aria-hidden="true" />No payment details are requested. An unconfirmed request may expire and its reserved stock be released after 24 hours. The seller confirms availability, final amount, and shipping before any payment arrangement.</p>
       </form>
       <aside className="store-checkout-summary" aria-label="Order request summary">
         <p className="store-product-kicker">{serverBacked ? "Browser snapshot" : "Preview summary"}</p>

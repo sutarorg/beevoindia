@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "inventory-expiry": {
+      "schedule": "*/20 * * * *",
+      "timezone": "UTC",
+      "path": "/api/jobs/inventory-expiry",
+      "requestMethod": "POST"
+    }
+  }
+}

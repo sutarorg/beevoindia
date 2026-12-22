@@ -63,6 +63,7 @@ function OrderConfirmationForToken({ storeSlug, reference, token }: { storeSlug:
         <h1>{statusLabel(state.order.status)}</h1>
         <p>Reference <strong>{state.order.reference}</strong>. This page was verified with your reference and secure browser session; an older private link is exchanged only once.</p>
       </div>
+      <p>Unconfirmed requests may expire and reserved stock may be released after 24 hours. Please contact the seller if you need to place a new request.</p>
       <OrderStatusTimeline order={state.order} />
       <OrderSummary order={state.order} />
       <div className="store-success-actions">
