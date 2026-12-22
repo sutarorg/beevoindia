@@ -48,6 +48,8 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
     "supabase/migrations/20261221000007_inventory.sql",
     "supabase/migrations/20261221000008_order_sessions.sql",
     "supabase/migrations/20261221000009_production_hardening.sql",
+    "supabase/migrations/20261221000010_inventory_expiry_order_lock.sql",
+    "supabase/migrations/20261221000011_private_commerce_reads.sql",
   ]) {
     // PGlite has gen_random_uuid built in but does not ship Supabase's
     // pgcrypto extension. The rest of the migration is executed unchanged.
@@ -261,7 +263,10 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
   assert.equal(submitted.version, 2);
   const fourStore = await one("select id,whatsapp_number from public.stores where seller_id=$1", [seller4]);
   assert.equal(fourStore.whatsapp_number, "9876543212");
+  assert.equal((await one("select count(*)::int as count from public.product_variants v join public.products p on p.id=v.product_id where p.store_id=$1", [fourStore.id])).count, 0);
+  await role("postgres");
   assert.equal((await one("select count(*)::int as count from public.product_variants v join public.products p on p.id=v.product_id where p.store_id=$1", [fourStore.id])).count, 1);
+  await role("authenticated", U4);
   assert.equal((await one("select public.beevo_check_store_slug('clothing-preview') as result")).result.available, false);
   await assert.rejects(q("update public.onboarding_drafts set version=99 where seller_id=$1", [seller4]));
 
@@ -490,8 +495,10 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
   const expiryCreated = (await one(checkoutSql, expiryCheckout)).result;
   assert.equal(expiryCreated.ok, true);
   const stockBeforeExpiry = (await one("select stock from public.product_variants where id=$1", [variant1])).stock;
+  assert.equal((await one("select public.beevo_expire_inventory_reservations(10) as result")).result.expired, 0);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, stockBeforeExpiry);
   await role("postgres");
-  await q("update public.inventory_reservations set created_at=now()-interval '31 minutes' where order_id=$1", [expiryCreated.order_id]);
+  await q("update public.inventory_reservations set created_at=now()-interval '25 hours' where order_id=$1", [expiryCreated.order_id]);
   await role("service_role");
   const expiryResult = (await one("select public.beevo_expire_inventory_reservations(10) as result")).result;
   assert.equal(expiryResult.expired, 1);
@@ -528,7 +535,7 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
     second: (await one("select stock from public.product_variants where id=$1", [secondExpiryVariant.id])).stock,
   };
   await role("postgres");
-  await q("update public.inventory_reservations set created_at=now()-interval '31 minutes' where order_id=$1 and variant_id=$2", [partialExpiryOrder.order_id, variant1]);
+  await q("update public.inventory_reservations set created_at=now()-interval '25 hours' where order_id=$1 and variant_id=$2", [partialExpiryOrder.order_id, variant1]);
   await role("service_role");
   assert.equal((await one("select public.beevo_expire_inventory_reservations(1) as result")).result.expired, 1);
   assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, partialStocks.first + 1);
@@ -545,10 +552,18 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
   // Verified identity alone is not commerce entitlement. Expired subscriptions
   // can still recover through account/subscription flows, but cannot execute a
   // seller commerce RPC until the subscription is active again.
+  await role("authenticated", U1);
+  assert.equal((await one("select count(*)::int as n from public.orders where id=$1", [created.order_id])).n, 1);
+  assert.equal((await one("select count(*)::int as n from public.products where id=$1", [product1])).n, 1);
   await role("postgres");
   await q("update public.seller_subscriptions set status='expired', ends_at=now()-interval '1 day' where seller_id=$1", [seller1]);
   await role("authenticated", U1);
   assert.equal((await one("select public.beevo_is_active_seller_entitled($1::uuid) as allowed", [seller1])).allowed, false);
+  for (const table of ["orders", "order_items", "order_events", "seller_order_payments", "products", "product_variants", "inventory_reservations", "inventory_ledger_entries"]) {
+    assert.equal((await one(`select count(*)::int as n from public.${table}`)).n, 0, `expired seller cannot read ${table}`);
+  }
+  assert.equal((await one("select count(*)::int as n from public.sellers where id=$1", [seller1])).n, 1);
+  assert.equal((await one("select count(*)::int as n from public.seller_subscriptions where seller_id=$1", [seller1])).n, 1);
   await assert.rejects(q("select public.beevo_save_seller_category($1::uuid,null::uuid,'{}'::jsonb,$2::text,$3::text)", [seller1, "expired-key-1", "a".repeat(64)]));
   await role("postgres");
   await q("update public.seller_subscriptions set status='active', ends_at=now()+interval '30 days' where seller_id=$1", [seller1]);
