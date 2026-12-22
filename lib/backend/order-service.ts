@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type {
   CheckoutIntentResponse,
   OrderConfirmationResponse,
@@ -19,6 +20,8 @@ import { checkoutAccessToken, hashAccessToken, newOrderReference, payloadHash, s
 import { checkoutInput, idempotencyKey as parseIdempotencyKey, record, text } from "./validation";
 import { toPublicOrder, validCheckoutResult, type OrderEventRow, type OrderItemRow, type OrderRow } from "./orders";
 import { paginationResult } from "./validation";
+
+export type BackendCheckoutIntentResponse = CheckoutIntentResponse & { accessToken: string };
 
 function admin() {
   return createAdminClient();
@@ -89,7 +92,7 @@ function publicBundle(bundle: NonNullable<Awaited<ReturnType<typeof orderBundle>
   return toPublicOrder(bundle.row, bundle.items, bundle.events);
 }
 
-export async function createCheckoutIntent(storeSlug: string, inputValue: unknown, keyValue: unknown): Promise<CheckoutIntentResponse> {
+export async function createCheckoutIntent(storeSlug: string, inputValue: unknown, keyValue: unknown): Promise<BackendCheckoutIntentResponse> {
   const input = checkoutInput(inputValue);
   const key = parseIdempotencyKey(keyValue);
   const client = admin();
@@ -133,35 +136,108 @@ export async function createCheckoutIntent(storeSlug: string, inputValue: unknow
   return response;
 }
 
-export async function getOrderConfirmation(storeSlug: string, reference: string, token: string): Promise<OrderConfirmationResponse> {
+export const ORDER_SESSION_TTL_SECONDS = 3600;
+export const ORDER_SESSION_COOKIE_PREFIX = "beevo_order_";
+const ORDER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type IssuedOrderSession = {
+  token: string;
+  expiresAt: string;
+  orderId: string;
+  reference: string;
+};
+
+function newOrderSessionToken() {
+  return randomBytes(32).toString("base64url");
+}
+
+function sessionExpiry() {
+  return new Date(Date.now() + ORDER_SESSION_TTL_SECONDS * 1000).toISOString();
+}
+
+function sessionResult(value: unknown): { order_id: string; expires_at: string } | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const result = value as Record<string, unknown>;
+  if (result.ok !== true || typeof result.order_id !== "string" || !ORDER_ID_PATTERN.test(result.order_id) || typeof result.expires_at !== "string" || !Number.isFinite(Date.parse(result.expires_at))) return null;
+  return { order_id: result.order_id, expires_at: result.expires_at };
+}
+
+/** Issue a cookie session for an already reconciled checkout. The raw checkout
+ * token stays inside this server function and is never returned by the route. */
+export async function createOrderSession(storeSlug: string, orderId: string, accessToken: string): Promise<IssuedOrderSession> {
+  if (!validAccessToken(accessToken)) throw new BackendError("invalid_request", "The checkout access token is invalid.");
+  const client = admin();
+  const store = await storeBySlug(client, storeSlug);
+  if (!store) genericLookup();
+  const { data: order, error } = await client.from("orders").select("id, store_id, reference, access_token_hash").eq("id", orderId).eq("store_id", store.id).maybeSingle();
+  if (error) throw new BackendError("service_unavailable", "The order session could not be created.", { cause: error });
+  if (!order || !safeTokenHashEqual(hashAccessToken(accessToken), order.access_token_hash)) {
+    throw new BackendError("reconciliation_required", "The checkout access token could not be reconciled. Do not retry with a new order.");
+  }
+  const token = newOrderSessionToken();
+  const { data, error: sessionError } = await client.rpc("beevo_create_order_session", {
+    p_order_id: order.id,
+    p_store_id: store.id,
+    p_session_token_hash: hashAccessToken(token),
+    p_expires_at: sessionExpiry(),
+  });
+  if (sessionError) throw new BackendError("service_unavailable", "The secure order session could not be created.", { cause: sessionError });
+  const result = sessionResult(data);
+  if (!result || result.order_id !== order.id) throw new BackendError("service_unavailable", "The order session response was incomplete.");
+  return { token, expiresAt: result.expires_at, orderId: order.id, reference: order.reference };
+}
+
+/** Exchange an older raw-token link once and return a cookie session plus the
+ * sanitized order. The route strips the session before sending JSON. */
+export async function exchangeOrderAccess(storeSlug: string, reference: string, token: string): Promise<OrderConfirmationResponse & { session: IssuedOrderSession }> {
   if (!validAccessToken(token) || typeof reference !== "string" || !ORDER_REFERENCE_PATTERN.test(reference)) genericLookup();
   const client = admin();
   const store = await storeBySlug(client, storeSlug);
   if (!store) genericLookup();
-  const hash = hashAccessToken(token);
-  const { data: order, error } = await client.from("orders").select("id, store_id, reference, access_token_hash").eq("store_id", store.id).eq("reference", reference).eq("access_token_hash", hash).maybeSingle();
-  if (error) throw new BackendError("service_unavailable", "The secure order lookup is unavailable.");
-  if (!order || order.reference !== reference || !safeTokenHashEqual(hash, order.access_token_hash)) genericLookup();
-  const bundle = await orderBundle(client, order.id);
-  if (!bundle || bundle.store.slug !== storeSlug || bundle.order.reference !== reference) genericLookup();
+  const sessionToken = newOrderSessionToken();
+  const { data, error } = await client.rpc("beevo_exchange_order_access", {
+    p_store_id: store.id,
+    p_reference: reference,
+    p_exchange_token_hash: hashAccessToken(token),
+    p_session_token_hash: hashAccessToken(sessionToken),
+    p_expires_at: sessionExpiry(),
+  });
+  if (error) throw new BackendError("service_unavailable", "The secure order link could not be exchanged.", { cause: error });
+  const result = sessionResult(data);
+  if (!result) genericLookup();
+  const bundle = await orderBundle(client, result.order_id);
+  if (!bundle || bundle.store.slug !== storeSlug || bundle.order.reference !== reference || bundle.order.id !== result.order_id) genericLookup();
+  const parsed = parsePublicOrder(publicBundle(bundle), storeSlug);
+  if (!parsed) genericLookup();
+  return { order: parsed, session: { token: sessionToken, expiresAt: result.expires_at, orderId: result.order_id, reference } };
+}
+
+async function orderForSession(storeSlug: string, reference: string, sessionToken: string): Promise<OrderConfirmationResponse> {
+  if (!validAccessToken(sessionToken) || typeof reference !== "string" || !ORDER_REFERENCE_PATTERN.test(reference)) genericLookup();
+  const client = admin();
+  const store = await storeBySlug(client, storeSlug);
+  if (!store) genericLookup();
+  const { data, error } = await client.rpc("beevo_consume_order_session", {
+    p_store_id: store.id,
+    p_reference: reference,
+    p_session_token_hash: hashAccessToken(sessionToken),
+  });
+  if (error) throw new BackendError("service_unavailable", "The secure order session could not be checked.", { cause: error });
+  const result = data as { ok?: boolean; order_id?: string; error?: string } | null;
+  if (!result?.ok || typeof result.order_id !== "string" || !ORDER_ID_PATTERN.test(result.order_id)) genericLookup();
+  const bundle = await orderBundle(client, result.order_id);
+  if (!bundle || bundle.store.slug !== storeSlug || bundle.order.reference !== reference || bundle.order.id !== result.order_id) genericLookup();
   const parsed = parsePublicOrder(publicBundle(bundle), storeSlug);
   if (!parsed) genericLookup();
   return { order: parsed };
 }
 
-export async function trackOrder(storeSlug: string, reference: string, token: string): Promise<OrderConfirmationResponse> {
-  if (typeof reference !== "string" || !/^[A-Za-z0-9-]{3,80}$/.test(reference) || !validAccessToken(token)) genericLookup();
-  const client = admin();
-  const store = await storeBySlug(client, storeSlug);
-  if (!store) genericLookup();
-  const { data: order, error } = await client.from("orders").select("id, access_token_hash").eq("store_id", store.id).eq("reference", reference).maybeSingle();
-  if (error) throw new BackendError("service_unavailable", "The secure order lookup is unavailable.");
-  if (!order || !safeTokenHashEqual(hashAccessToken(token), order.access_token_hash)) genericLookup();
-  const bundle = await orderBundle(client, order.id);
-  if (!bundle) genericLookup();
-  const parsed = parsePublicOrder(publicBundle(bundle), storeSlug);
-  if (!parsed) genericLookup();
-  return { order: parsed };
+export async function getOrderConfirmationBySession(storeSlug: string, reference: string, sessionToken: string): Promise<OrderConfirmationResponse> {
+  return orderForSession(storeSlug, reference, sessionToken);
+}
+
+export async function trackOrderBySession(storeSlug: string, reference: string, sessionToken: string): Promise<OrderConfirmationResponse> {
+  return orderForSession(storeSlug, reference, sessionToken);
 }
 
 function sellerStatus(publicStatus: OrderStatus, storedStatus?: unknown): SellerOrderStatus {

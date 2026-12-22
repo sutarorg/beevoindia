@@ -76,3 +76,19 @@ export async function requireVerifiedSeller(client: DbClient) {
   const seller = await getSellerForUser(client, user.id);
   return { user, seller };
 }
+
+/**
+ * Require the database-enforced subscription boundary as well as Auth. The RPC
+ * repeats the Auth UUID check inside Supabase; a service-role client is never
+ * used for this user-scoped decision.
+ */
+export async function requireActiveSeller(client?: DbClient) {
+  const userClient = client ?? await createUserClient();
+  const context = await requireVerifiedSeller(userClient);
+  const { data, error } = await userClient.rpc("beevo_is_active_seller_entitled", {
+    p_seller_id: context.seller.id,
+  });
+  if (error) throw new BackendError("service_unavailable", "Seller access could not be verified.", { cause: error });
+  if (data !== true) throw new BackendError("forbidden", "An active BEEVO subscription is required for seller commerce.");
+  return { ...context, client: userClient };
+}

@@ -44,6 +44,10 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
     "supabase/migrations/20261221000003_prompt6_seller_rpc.sql",
     "supabase/migrations/20261221000004_prompt6_discount_checkout.sql",
     "supabase/migrations/20261221000005_prompt6_admin_reconciliation.sql",
+    "supabase/migrations/20261221000006_master_repair.sql",
+    "supabase/migrations/20261221000007_inventory.sql",
+    "supabase/migrations/20261221000008_order_sessions.sql",
+    "supabase/migrations/20261221000009_production_hardening.sql",
   ]) {
     // PGlite has gen_random_uuid built in but does not ship Supabase's
     // pgcrypto extension. The rest of the migration is executed unchanged.
@@ -116,6 +120,11 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
   const wrongTokenScope = (await one(checkoutSql, [...checkout.slice(0, 5), "c".repeat(64), checkout[6]])).result;
   assert.equal(wrongTokenScope.ok, false);
   assert.equal(wrongTokenScope.error, "reconciliation_required");
+  const initialReservation = await one("select status,stock_reserved from public.inventory_reservations where order_id=$1", [created.order_id]);
+  assert.equal(initialReservation.status, "reserved");
+  assert.equal(initialReservation.stock_reserved, true);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, 8);
+  assert.equal((await one("select count(*)::int as count from public.inventory_ledger_entries where order_id=$1", [created.order_id])).count, 1);
 
   const crossTenant = (await one(checkoutSql, [
     "seller-one", JSON.stringify([{ productId: product2, variantId: null, quantity: 1 }]),
@@ -129,6 +138,46 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
   assert.equal((await one(contactSql, contactParams)).result.ok, true);
   assert.equal((await one(contactSql, contactParams)).result.replayed, true);
   assert.equal((await one("select count(*)::int as count from public.email_outbox")).count, 1);
+
+  // A claimed email has a lease and an owner token. Acceptance is terminal and
+  // replay-safe; a stale token cannot downgrade it or a newer claim.
+  const claimedEmailRows = await q("select * from public.beevo_claim_email_outbox(1)");
+  assert.equal(claimedEmailRows.length, 1);
+  const claimedEmail = claimedEmailRows[0];
+  assert.equal(claimedEmail.status, "processing");
+  assert.equal(claimedEmail.attempts, 1);
+  assert.ok(claimedEmail.claim_token);
+  const finishClaimSql = "select public.beevo_finish_email_claim($1::uuid,$2::uuid,$3::text,$4::text,$5::text,$6::boolean) as result";
+  const acceptedEmail = (await one(finishClaimSql, [claimedEmail.id, claimedEmail.claim_token, "accepted", "re_test_123", null, true])).result;
+  assert.equal(acceptedEmail.ok, true);
+  assert.equal(acceptedEmail.replayed, false);
+  const acceptedReplay = (await one(finishClaimSql, [claimedEmail.id, claimedEmail.claim_token, "accepted", "re_test_123", null, true])).result;
+  assert.equal(acceptedReplay.replayed, true);
+  const staleEmailFinish = (await one(finishClaimSql, [claimedEmail.id, "00000000-0000-4000-8000-000000000099", "failed", null, "stale worker", true])).result;
+  assert.equal(staleEmailFinish.error, "lease_lost");
+  assert.equal((await one("select status from public.email_outbox where id=$1", [claimedEmail.id])).status, "accepted");
+
+  // A second row simulates a crashed worker. An expired lease is reclaimable,
+  // and a permanent failure is not immediately claimed again.
+  const secondContactParams = ["Second Sender", "second@example.com", "General question", "This is another sufficiently detailed support message.", "contact-key-2", "1".repeat(64)];
+  assert.equal((await one(contactSql, secondContactParams)).result.ok, true);
+  const secondOutbox = await one("select o.* from public.email_outbox o join public.contact_messages c on c.id=o.contact_id where c.idempotency_key='contact-key-2'");
+  await role("postgres");
+  await q("update public.email_outbox set status='processing', attempts=1, claim_token=null, lease_expires_at=now()-interval '1 minute' where id=$1", [secondOutbox.id]);
+  await role("service_role");
+  const recoveredEmailRows = await q("select * from public.beevo_claim_email_outbox(1)");
+  assert.equal(recoveredEmailRows.length, 1);
+  const recoveredEmail = recoveredEmailRows[0];
+  assert.equal(recoveredEmail.id, secondOutbox.id);
+  assert.equal(recoveredEmail.attempts, 2);
+  assert.ok(recoveredEmail.claim_token);
+  assert.equal((await one(finishClaimSql, [recoveredEmail.id, "00000000-0000-4000-8000-000000000099", "failed", null, "stale worker", true])).result.error, "lease_lost");
+  const permanentFailure = (await one(finishClaimSql, [recoveredEmail.id, recoveredEmail.claim_token, "failed", null, "safe permanent failure", false])).result;
+  assert.equal(permanentFailure.ok, true);
+  assert.equal((await one("select retryable from public.email_outbox where id=$1", [secondOutbox.id])).retryable, false);
+  assert.equal((await one("select email_delivery from public.contact_messages where id=$1", [secondOutbox.contact_id])).email_delivery, "failed");
+  assert.equal((await q("select * from public.beevo_claim_email_outbox(1)")).length, 0);
+
   for (const expected of [true, true, false]) {
     assert.equal((await one("select public.beevo_check_rate_limit('test-key'::text,2,300) as result")).result.allowed, expected);
   }
@@ -355,6 +404,7 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
   assert.equal((await one("select total_minor from public.orders where id=$1", [fixed.order_id])).total_minor, 1750);
 
   await role("authenticated", U1);
+  const stockBeforeConfirmation = (await one("select stock from public.product_variants where id=$1", [variant1])).stock;
   const statusSql = "select public.beevo_seller_order_status($1::uuid,$2::uuid,$3::text,$4::text,$5::text) as result";
   const confirmed = (await one(statusSql, [created.order_id, seller1, "confirmed", "Confirmed by owner", "status-key-1"])).result;
   assert.equal(confirmed.ok, true);
@@ -363,6 +413,8 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
   assert.equal((await one("select count(*)::int as count from public.seller_order_status_history where order_id=$1", [created.order_id])).count, 2);
   assert.equal((await one("select seller_status from public.orders where id=$1", [created.order_id])).seller_status, "confirmed");
   assert.equal((await one("select status from public.orders where id=$1", [created.order_id])).status, "seller_confirmed");
+  assert.equal((await one("select status from public.inventory_reservations where order_id=$1", [created.order_id])).status, "confirmed");
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, stockBeforeConfirmation);
   assert.equal((await one(statusSql, [created.order_id, seller1, "processing", "Packing", "status-key-2"])).result.ok, true);
   assert.equal((await one(statusSql, [created.order_id, seller1, "completed", "Handed off", "status-key-3"])).result.ok, true);
   assert.equal((await one("select seller_status from public.orders where id=$1", [created.order_id])).seller_status, "completed");
@@ -415,4 +467,119 @@ test("Prompt 6 migrations enforce tenant, replay, onboarding, and admin boundari
   const nullPaymentStatus = await recoveryCall(inconsistentOrder, "order_admin_null_status", "created", "pay_admin_null_status", null, "admin-recovery-d", "a".repeat(64), "corr-recovery-d");
   assert.equal(nullPaymentStatus.error, "invalid_request");
   assert.equal((await one("select provider_order_id from public.platform_subscription_orders where id=$1", [inconsistentOrder.id])).provider_order_id, null);
+
+  // Cancelling a still-new order restores exactly the reserved quantity. An
+  // idempotent replay cannot restore it a second time.
+  await role("authenticated", U1);
+  const stockBeforeCancellation = (await one("select stock from public.product_variants where id=$1", [variant1])).stock;
+  const fixedCancellation = [fixed.order_id, seller1, "cancelled", "Customer cancelled", "fixed-cancel-1"];
+  assert.equal((await one(statusSql, fixedCancellation)).result.ok, true);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, stockBeforeCancellation + 2);
+  assert.equal((await one("select status from public.inventory_reservations where order_id=$1", [fixed.order_id])).status, "cancelled");
+  assert.equal((await one(statusSql, fixedCancellation)).result.ok, true);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, stockBeforeCancellation + 2);
+  assert.equal((await one("select count(*)::int as count from public.inventory_ledger_entries r join public.inventory_reservations i on i.id=r.reservation_id where i.order_id=$1 and r.movement='cancelled_restored'", [fixed.order_id])).count, 1);
+
+  // Expiry restores a stale reservation once and closes a fully expired order
+  // with a consistent public event history. A later confirmation is rejected.
+  await role("service_role");
+  const expiryCheckout = [
+    "seller-one", JSON.stringify([{ productId: product1, variantId: variant1, quantity: 1 }]),
+    JSON.stringify(customer), "expiry-checkout-1", "ab".repeat(32), "cd".repeat(32), "BEV-999999999999",
+  ];
+  const expiryCreated = (await one(checkoutSql, expiryCheckout)).result;
+  assert.equal(expiryCreated.ok, true);
+  const stockBeforeExpiry = (await one("select stock from public.product_variants where id=$1", [variant1])).stock;
+  await role("postgres");
+  await q("update public.inventory_reservations set created_at=now()-interval '31 minutes' where order_id=$1", [expiryCreated.order_id]);
+  await role("service_role");
+  const expiryResult = (await one("select public.beevo_expire_inventory_reservations(10) as result")).result;
+  assert.equal(expiryResult.expired, 1);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, stockBeforeExpiry + 1);
+  assert.equal((await one("select status from public.inventory_reservations where order_id=$1", [expiryCreated.order_id])).status, "expired");
+  assert.equal((await one("select status,seller_status from public.orders where id=$1", [expiryCreated.order_id])).status, "cancelled");
+  assert.equal((await one("select seller_status from public.orders where id=$1", [expiryCreated.order_id])).seller_status, "cancelled");
+  assert.equal((await one("select type from public.order_events where order_id=$1 order by at desc limit 1", [expiryCreated.order_id])).type, "cancelled");
+  assert.equal((await one("select public.beevo_expire_inventory_reservations(10) as result")).result.expired, 0);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, stockBeforeExpiry + 1);
+  assert.equal((await one("select count(*)::int as count from public.inventory_ledger_entries r join public.inventory_reservations i on i.id=r.reservation_id where i.order_id=$1 and r.movement='expired_restored'", [expiryCreated.order_id])).count, 1);
+  await role("authenticated", U1);
+  const expiredConfirmation = (await one(statusSql, [expiryCreated.order_id, seller1, "confirmed", "Too late", "expiry-status-1"])).result;
+  assert.equal(expiredConfirmation.error, "conflict");
+
+  // A partially expired multi-item order cannot be confirmed. Cancellation
+  // restores only the still-active reservation, never the expired one twice.
+  await role("postgres");
+  await q("insert into public.products (store_id,name,slug,price_minor,stock,publication_status) values ($1,'Expiry Second Product','expiry-second-product',500,10,'published')", [store1]);
+  const secondExpiryProduct = await one("select id from public.products where store_id=$1 and slug='expiry-second-product'", [store1]);
+  const secondExpiryVariant = await one("select id from public.product_variants where product_id=$1", [secondExpiryProduct.id]);
+  await role("service_role");
+  const partialExpiryCheckout = [
+    "seller-one", JSON.stringify([
+      { productId: product1, variantId: variant1, quantity: 1 },
+      { productId: secondExpiryProduct.id, variantId: secondExpiryVariant.id, quantity: 1 },
+    ]),
+    JSON.stringify(customer), "partial-expiry-checkout-1", "ef".repeat(32), "12".repeat(32), "BEV-888888888888",
+  ];
+  const partialExpiryOrder = (await one(checkoutSql, partialExpiryCheckout)).result;
+  assert.equal(partialExpiryOrder.ok, true);
+  const partialStocks = {
+    first: (await one("select stock from public.product_variants where id=$1", [variant1])).stock,
+    second: (await one("select stock from public.product_variants where id=$1", [secondExpiryVariant.id])).stock,
+  };
+  await role("postgres");
+  await q("update public.inventory_reservations set created_at=now()-interval '31 minutes' where order_id=$1 and variant_id=$2", [partialExpiryOrder.order_id, variant1]);
+  await role("service_role");
+  assert.equal((await one("select public.beevo_expire_inventory_reservations(1) as result")).result.expired, 1);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, partialStocks.first + 1);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [secondExpiryVariant.id])).stock, partialStocks.second);
+  assert.equal((await one("select seller_status from public.orders where id=$1", [partialExpiryOrder.order_id])).seller_status, "new");
+  await role("authenticated", U1);
+  assert.equal((await one(statusSql, [partialExpiryOrder.order_id, seller1, "confirmed", "Blocked", "partial-expiry-status-1"])).result.error, "conflict");
+  assert.equal((await one(statusSql, [partialExpiryOrder.order_id, seller1, "cancelled", "Review complete", "partial-expiry-status-2"])).result.ok, true);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [variant1])).stock, partialStocks.first + 1);
+  assert.equal((await one("select stock from public.product_variants where id=$1", [secondExpiryVariant.id])).stock, partialStocks.second + 1);
+  assert.equal((await one("select count(*)::int as count from public.inventory_ledger_entries r join public.inventory_reservations i on i.id=r.reservation_id where i.order_id=$1 and r.movement='expired_restored'", [partialExpiryOrder.order_id])).count, 1);
+  assert.equal((await one("select count(*)::int as count from public.inventory_ledger_entries r join public.inventory_reservations i on i.id=r.reservation_id where i.order_id=$1 and r.movement='cancelled_restored'", [partialExpiryOrder.order_id])).count, 1);
+
+  // Verified identity alone is not commerce entitlement. Expired subscriptions
+  // can still recover through account/subscription flows, but cannot execute a
+  // seller commerce RPC until the subscription is active again.
+  await role("postgres");
+  await q("update public.seller_subscriptions set status='expired', ends_at=now()-interval '1 day' where seller_id=$1", [seller1]);
+  await role("authenticated", U1);
+  assert.equal((await one("select public.beevo_is_active_seller_entitled($1::uuid) as allowed", [seller1])).allowed, false);
+  await assert.rejects(q("select public.beevo_save_seller_category($1::uuid,null::uuid,'{}'::jsonb,$2::text,$3::text)", [seller1, "expired-key-1", "a".repeat(64)]));
+  await role("postgres");
+  await q("update public.seller_subscriptions set status='active', ends_at=now()+interval '30 days' where seller_id=$1", [seller1]);
+  await role("authenticated", U1);
+  assert.equal((await one("select public.beevo_is_active_seller_entitled($1::uuid) as allowed", [seller1])).allowed, true);
+
+  // The provider header is stored as the unique event identity; a concurrent or
+  // replayed insert cannot create a second durable webhook claim.
+  await role("service_role");
+  const webhookRow = { provider: "razorpay", event_id: "evt_header-123", event_name: "payment.captured", payload_hash: "a".repeat(64) };
+  await q("insert into public.webhook_events (provider,event_id,event_name,payload_hash) values ($1,$2,$3,$4)", [webhookRow.provider, webhookRow.event_id, webhookRow.event_name, webhookRow.payload_hash]);
+  await assert.rejects(q("insert into public.webhook_events (provider,event_id,event_name,payload_hash) values ($1,$2,$3,$4)", [webhookRow.provider, webhookRow.event_id, webhookRow.event_name, webhookRow.payload_hash]));
+  assert.equal((await one("select count(*)::int as count from public.webhook_events where event_id=$1", [webhookRow.event_id])).count, 1);
+
+  // Order cookies are hashed, store/reference scoped, short-lived, and separate
+  // from the one-time legacy token exchange.
+  const createdOrder = await one("select reference,access_token_hash from public.orders where id=$1", [created.order_id]);
+  const expiresAt = new Date(Date.now() + 3600000).toISOString();
+  const createSessionSql = "select public.beevo_create_order_session($1::uuid,$2::uuid,$3::text,$4::timestamptz) as result";
+  const issuedSession = (await one(createSessionSql, [created.order_id, store1, "c".repeat(64), expiresAt])).result;
+  assert.equal(issuedSession.ok, true);
+  const consumeSessionSql = "select public.beevo_consume_order_session($1::uuid,$2::text,$3::text) as result";
+  assert.equal((await one(consumeSessionSql, [store1, "BEV-BBBBBBBBBBBB", "c".repeat(64)])).result.error, "invalid_link");
+  assert.equal((await one(consumeSessionSql, [store1, createdOrder.reference, "c".repeat(64)])).result.ok, true);
+  assert.equal((await one(consumeSessionSql, [store1, createdOrder.reference, "c".repeat(64)])).result.ok, true);
+  const exchangeSessionSql = "select public.beevo_exchange_order_access($1::uuid,$2::text,$3::text,$4::text,$5::timestamptz) as result";
+  const exchangedSession = (await one(exchangeSessionSql, [store1, createdOrder.reference, createdOrder.access_token_hash, "d".repeat(64), expiresAt])).result;
+  assert.equal(exchangedSession.ok, true);
+  assert.equal((await one(exchangeSessionSql, [store1, createdOrder.reference, createdOrder.access_token_hash, "e".repeat(64), expiresAt])).result.error, "invalid_link");
+  assert.equal((await one("select has_function_privilege('authenticated','public.beevo_consume_order_session(uuid,text,text)','EXECUTE') as allowed")).allowed, false);
+  const storedSession = await one("select exchange_token_hash,session_token_hash from public.order_access_sessions where order_id=$1", [created.order_id]);
+  assert.equal(storedSession.exchange_token_hash, createdOrder.access_token_hash);
+  assert.equal(storedSession.session_token_hash, "d".repeat(64));
 });

@@ -76,17 +76,28 @@ test("blog search, category filter, and empty state are functional", async ({ pa
   await expect(page.locator(".blog-card")).toHaveCount(6);
 });
 
-test("contact validation is real and a valid submission never fakes success", async ({ page }) => {
+test("contact validation is real and a failed submission never fakes success", async ({ page }) => {
+  let submissions = 0;
+  await page.route("**/api/contact", async (route) => {
+    submissions += 1;
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toMatchObject({ name: "Asha Seller", email: "asha@example.com" });
+    await route.fulfill({ status: 503, json: { ok: false, code: "not_configured", message: "This secure service is not connected yet. No account, store, or payment change was made." } });
+  });
   await page.goto("/contact");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.getByText("Enter your name using at least 2 characters.")).toBeVisible();
   await expect(page.getByText("Enter a valid email address, like name@example.com.")).toBeVisible();
+  expect(submissions).toBe(0);
   await page.getByLabel("Name").fill("Asha Seller");
   await page.getByLabel("Email").fill("asha@example.com");
-  await page.getByLabel("Message").fill("I need help setting up my physical clothing catalogue and variants.");
+  const message = "I need help setting up my physical clothing catalogue and variants.";
+  await page.getByLabel("Message").fill(message);
   await page.getByRole("button", { name: "Send message" }).click();
-  await expect(page.getByText(/Your message has not been sent/)).toBeVisible();
+  await expect(page.locator("form").getByRole("alert")).toContainText("This secure service is not connected yet.");
+  await expect(page.getByLabel("Message")).toHaveValue(message);
   await expect(page.getByText(/accepted\. BEEVO will use/)).toHaveCount(0);
+  expect(submissions).toBe(1);
 });
 
 test("legal contents link updates the section and active state", async ({ page }) => {

@@ -2,7 +2,7 @@
 
 **Research reference date:** 20 December 2026  
 **Access date for every source below:** 20 December 2026  
-**Scope:** frontend-only public marketing site and Prompt 3 seller-dashboard frontend. No account, seller-record, order-payment, contact-message, or other live backend is implied by these phases.
+**Scope:** frontend-only public marketing site and Prompt 3 seller-dashboard frontend. No account, seller-record, order-payment, contact-message, or other live backend is implied by these historical phases. The master-repair addendum at the end records the separate additive backend drafts and their unverified live-integration status.
 
 ## Reference inspection
 
@@ -201,3 +201,27 @@ These sources were fetched for the frontend-only administration phase. They guid
 - Unit coverage includes safe-destination rejection, verified server-session shape, distinct access failures, empty pagination, intervention validation, and the real no-store unavailable response. External server-returned destinations are rejected rather than replaced with an apparently safe fallback.
 - Real login and configuration-error captures at 390px, 768px, and 1440px are in ignored `qa/admin/`; all six report no horizontal overflow. Axe reports no WCAG A/AA violations on those pages at mobile and desktop widths.
 - Full verification after the frontend pass: typecheck, lint, unit **30/30**, production build, and Playwright **68 passed / 4 existing opt-in captures skipped**. Allowed-admin/internal-section captures and genuine authorization/mutation tests remain blocked because Prompt 6 services are disconnected; no mocks or demo admin data are used.
+
+## Master production-readiness repair research — 20 December 2026
+
+This section records the implementation research for the additive repair migrations `20261221000006` through `20261221000009`. It is a design and verification reference, not evidence that a production Supabase project, Razorpay account, Resend domain, or public deployment has been connected. Sources were fetched on 20 December 2026 unless a living-page date is shown below.
+
+| Source | Publisher / date evidence | Decision informed |
+| --- | --- | --- |
+| https://supabase.com/docs/guides/database/postgres/row-level-security | Supabase; living RLS guide, fetched 20 December 2026 | Enable RLS and set grants together. Revoking default grants matters because policies do not remove privileges; `service_role` bypasses RLS and must remain server-only. Test allow and deny cases for each exposed operation. |
+| https://supabase.com/docs/guides/auth/server-side/creating-a-client?framework=nextjs&router=app | Supabase; living SSR guide, fetched 20 December 2026 | Use request-scoped cookie clients and verified Auth identity. Server Components cannot write cookies; route handlers/proxy own session writes and private responses must not be cached. |
+| https://nextjs.org/docs/app/api-reference/functions/cookies | Next.js; living API reference, fetched 20 December 2026 | Read request cookies asynchronously and set outgoing cookies in a Route Handler. Use `httpOnly`, `secure`, `sameSite`, a narrow `path`, and `maxAge`; do not put private order credentials in Server Component props or metadata. |
+| https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html | OWASP Cheat Sheet Series; living guidance, fetched 20 December 2026 | Generate session identifiers with a CSPRNG and at least 64 bits of entropy, expire them, and protect them from script and cross-site disclosure. BEEVO uses 32 random bytes and a one-hour server-side expiry. |
+| https://www.postgresql.org/docs/current/transaction-iso.html | PostgreSQL; current transaction isolation documentation, fetched 20 December 2026 | Row locks, unique constraints, and transaction rollback are the basis for inventory and idempotency checks. Disposable tests do not prove behavior under every production concurrency/isolation configuration. |
+| https://razorpay.com/docs/webhooks/best-practices | Razorpay; last modified 8 October 2026, fetched 20 December 2026 | Webhooks have at-least-once delivery and may arrive out of order. Check `x-razorpay-event-id`, return 2xx only after successful consumption, and keep reconciliation idempotent. |
+| https://razorpay.com/docs/webhooks/validate-test | Razorpay; last modified 5 December 2026, fetched 20 December 2026 | Verify the signature over the raw request body before parsing; use the unique event header for duplicate detection and API verification for critical payment state. Test in Razorpay Test mode at a public staging URL. |
+| https://resend.com/docs/send-with-nodejs | Resend; living Node.js guide, fetched 20 December 2026 | Keep the Resend API key in the server environment and use a verified sender domain. A provider acceptance is recorded only after a real response; queued/failed outbox states are not delivery claims. |
+
+### Repair decisions and evidence limits
+
+- **Entitlement and tenancy:** commerce RPCs repeat verified Auth UUID, active seller/store, and unexpired subscription checks in the database. Account, subscription history, renewal, and recovery routes deliberately use verified-identity checks without active-commerce entitlement. Direct authenticated table mutations remain revoked by the earlier operations migration; RLS remains a second boundary for owner-scoped reads.
+- **Inventory:** checkout, stock decrement, reservation, ledger, discount, and order-item writes share one database transaction. Confirmation does not decrement stock again; cancellation/expiry restores a reserved quantity once. A fully expired order is closed with matching events; a partially expired order cannot be confirmed until reviewed.
+- **Order access:** new checkout responses contain only a sanitized order and optional WhatsApp handoff. A random HttpOnly cookie is scoped to the store API path and one-hour expiry. Confirmation/tracking require a matching store/reference/session hash; an older raw-token URL is exchanged once and then removed from the browser address bar.
+- **Webhooks:** the provider event header is required and must agree with a body id when one is present. Insert-first claiming uses the unique `webhook_events.event_id` constraint. Signature verification still covers the raw body, and payment reconciliation fetches the provider payment rather than trusting the webhook payload.
+- **Durable email:** contact persistence and outbox enqueue remain one transaction. A server-only scheduler claims bounded batches with leases and claim tokens, retries transient failures with backoff, and records only safe errors/counts. No browser endpoint accepts a recipient or message body for the worker.
+- **Evidence boundary:** the current automated evidence is TypeScript, ESLint, unit tests, a disposable PGlite/Auth-stub migration fixture, and a production Next.js build. Live Supabase RLS/grants, Auth recovery, Razorpay signatures/provider fetches, Resend delivery, scheduler execution, and real browser cookie behavior remain release QA items until credentials/access are available.

@@ -144,7 +144,6 @@ export type PublicOrder = {
 
 export type CheckoutIntentResponse = {
   order: PublicOrder;
-  accessToken: string;
   /** Null means no WhatsApp handoff was supplied; never infer one. */
   handoffUrl: string | null;
 };

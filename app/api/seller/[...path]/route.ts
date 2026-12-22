@@ -28,6 +28,7 @@ import { mediaForm, mediaKind, uploadSellerMedia } from "@/lib/backend/seller-me
 import { getSellerSubscription, listSellerSubscriptionHistory } from "@/lib/backend/seller-subscription-service";
 import { createSubscriptionOrder, getSubscriptionPaymentStatus, verifySubscriptionPayment } from "@/lib/backend/payment-service";
 import { getSellerAnalytics, getSellerOverview } from "@/lib/backend/seller-insights-service";
+import { requireActiveSeller } from "@/lib/backend/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +76,18 @@ async function dispatch(request: NextRequest, path: string[]) {
   const method = request.method;
   const key = request.headers.get("idempotency-key");
   try {
+    // Account and subscription recovery deliberately remain available to a
+    // verified seller without an active plan. Every commerce read/write crosses
+    // the same database-enforced entitlement boundary before service loading.
+    const commerceOperation =
+      (path[0] === "store" && (path.length === 1 || path.length === 2 && path[1] === "logo")) ||
+      (path[0] === "products" && (path.length === 1 || path.length === 2 || path.length === 3 && path[2] === "media")) ||
+      (path[0] === "categories" && (path.length === 1 || path.length === 2)) ||
+      (path[0] === "discounts" && (path.length === 1 || path.length === 2 || path.length === 3 && path[2] === "usage")) ||
+      (path[0] === "orders" && (path.length === 1 || path.length === 2 || path.length === 3 && ["status", "payments"].includes(path[2]))) ||
+      (path[0] === "overview" && path.length === 1) ||
+      (path[0] === "analytics" && (path.length === 1 || path.length === 2 && ["overview", "sales", "products"].includes(path[1])));
+    if (commerceOperation) await requireActiveSeller();
     if (path[0] === "subscription" && path[1] === "payment") {
       if (!hasSupabaseServiceRole() || !hasRazorpayConfig()) return notConfigured();
       if (path.length === 3 && path[2] === "order") {

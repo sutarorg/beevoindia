@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Secure order confirmation",
-  description: "Verify a saved order request with a private access token. No customer details are included in this page metadata.",
+  description: "Exchange an older private order link once for a secure browser session. No customer details are included in this page metadata.",
   robots: { index: false, follow: false, nocache: true },
 };
 

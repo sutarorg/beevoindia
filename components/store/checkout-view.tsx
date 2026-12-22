@@ -152,7 +152,7 @@ export function CheckoutView({ storeSlug, serverBacked }: { storeSlug: string; s
         <OrderStatusTimeline order={success.order} />
         <OrderSummary order={success.order} />
         <div className="store-success-actions">
-          <Link href={`${base}/order/${success.accessToken}?reference=${encodeURIComponent(success.order.reference)}`} className="store-button store-button-primary">View secure confirmation <ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link href={`${base}/order?reference=${encodeURIComponent(success.order.reference)}`} className="store-button store-button-primary">View secure confirmation <ArrowRight size={17} aria-hidden="true" /></Link>
           {success.handoffUrl ? (
             <a href={success.handoffUrl} target="_blank" rel="noreferrer" className="store-button store-button-secondary" onClick={() => setWhatsappOpened(true)}><MessageCircle size={17} aria-hidden="true" />Open WhatsApp</a>
           ) : null}
@@ -160,7 +160,7 @@ export function CheckoutView({ storeSlug, serverBacked }: { storeSlug: string; s
         {success.handoffUrl ? (
           <p className="store-form-note" role="status">{whatsappOpened ? "WhatsApp was opened. This does not confirm that a message was sent, delivered, or read." : "WhatsApp has not been opened. Opening it will not send or deliver a message by itself."}</p>
         ) : <p className="store-form-note">No server-issued WhatsApp link was provided. The saved request remains separate from WhatsApp; no message has been sent.</p>}
-        <p className="store-privacy-note"><LockKeyhole size={16} aria-hidden="true" />No customer payment was collected by BEEVO. Use the secure confirmation link or tracking with both your reference and private access token.</p>
+        <p className="store-privacy-note"><LockKeyhole size={16} aria-hidden="true" />No customer payment was collected by BEEVO. Your confirmation is protected by a secure, short-lived browser session; keep this device and browser for tracking.</p>
       </div>
     );
   }

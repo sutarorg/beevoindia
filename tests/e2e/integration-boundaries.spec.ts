@@ -11,6 +11,7 @@ const getEndpoints = [
 const putEndpoints = ["/api/onboarding/draft"];
 
 const postEndpoints = [
+  "/api/contact",
   "/api/auth/signup",
   "/api/auth/login",
   "/api/auth/forgot-password",

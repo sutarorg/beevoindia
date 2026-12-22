@@ -8,8 +8,6 @@ const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900 },
 ] as const;
 
-const TOKEN = "screenshot-token-12345678901234567890";
-
 for (const store of SHOWCASE_STORES) {
   test(`storefront full-page captures ${store.slug}`, async ({ page }, testInfo) => {
     test.skip(!process.env.STOREFRONT_CAPTURES, "Set STOREFRONT_CAPTURES=1 to generate the storefront capture set");
@@ -24,7 +22,7 @@ for (const store of SHOWCASE_STORES) {
       { name: "cart", path: `/store/${store.slug}/cart` },
       { name: "checkout", path: `/store/${store.slug}/checkout` },
       // The real disconnected API renders an honest error, never a fabricated receipt.
-      { name: "confirmation", path: `/store/${store.slug}/order/${TOKEN}?reference=BEV-AAAAAAAAAAAA` },
+      { name: "confirmation", path: `/store/${store.slug}/order?reference=BEV-AAAAAAAAAAAA` },
       { name: "tracking", path: `/store/${store.slug}/track` },
     ];
     const snapshot = {

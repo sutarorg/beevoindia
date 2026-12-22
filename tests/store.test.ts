@@ -143,13 +143,17 @@ test("structured data is limited to one visible server-backed available offer", 
   assert.equal(productJsonLd(store, { ...product, variants: [{ ...product.variants[0], availability: "unknown" }] }), null);
 });
 
-test("checkout client rejects incomplete success and unsafe WhatsApp URLs", async () => {
+test("checkout client accepts cookie-based success and rejects bearer tokens or unsafe WhatsApp URLs", async () => {
   const originalFetch = globalThis.fetch;
   try {
-    globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, data: { order, accessToken: "short", handoffUrl: null } }), { status: 200 });
-    const incomplete = await createCheckoutIntent("clothing-preview", { items: [], customer: EMPTY_CHECKOUT }, "key-12345678");
-    assert.equal(incomplete.ok, false);
-    globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, data: { order, accessToken: "a".repeat(32), handoffUrl: "https://wa.me/919876543210?text=private" } }), { status: 200 });
+    globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, data: { order, handoffUrl: null } }), { status: 200 });
+    const saved = await createCheckoutIntent("clothing-preview", { items: [], customer: EMPTY_CHECKOUT }, "key-12345678");
+    assert.equal(saved.ok, true);
+    if (saved.ok) assert.equal("accessToken" in saved.data, false);
+    globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, data: { order, accessToken: "a".repeat(32), handoffUrl: null } }), { status: 200 });
+    const bearer = await createCheckoutIntent("clothing-preview", { items: [], customer: EMPTY_CHECKOUT }, "key-12345678");
+    assert.equal(bearer.ok, false);
+    globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, data: { order, handoffUrl: "https://wa.me/919876543210?text=private" } }), { status: 200 });
     const unsafe = await createCheckoutIntent("clothing-preview", { items: [], customer: EMPTY_CHECKOUT }, "key-12345678");
     assert.equal(unsafe.ok, false);
   } finally {
@@ -157,22 +161,30 @@ test("checkout client rejects incomplete success and unsafe WhatsApp URLs", asyn
   }
 });
 
-test("confirmation requires both reference and token before making a request", async () => {
+test("confirmation uses reference-only cookie lookup and isolates legacy exchange", async () => {
   const originalFetch = globalThis.fetch;
   let requests = 0;
   let sentBody: Record<string, unknown> | null = null;
+  let sentPath = "";
   try {
-    globalThis.fetch = async (_input, init) => {
+    globalThis.fetch = async (input, init) => {
       requests += 1;
+      sentPath = String(input);
       sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      return new Response(JSON.stringify({ ok: true, data: { order: { ...order, reference: "BEV-AAAAAAAAAAAA" } } }), { status: 200 });
+      return new Response(JSON.stringify({ ok: true, data: { order } }), { status: 200 });
     };
-    const missingReference = await getOrderConfirmation("clothing-preview", "", "a".repeat(32));
+    const missingReference = await getOrderConfirmation("clothing-preview", "");
     assert.equal(missingReference.ok, false);
     assert.equal(requests, 0);
-    const result = await getOrderConfirmation("clothing-preview", "BEV-AAAAAAAAAAAA", "a".repeat(32));
+    const result = await getOrderConfirmation("clothing-preview", "BEV-AAAAAAAAAAAA");
     assert.equal(result.ok, true);
     assert.equal(requests, 1);
+    assert.match(sentPath, /\/orders\/confirmation$/);
+    assert.deepEqual(sentBody, { reference: "BEV-AAAAAAAAAAAA" });
+    const legacy = await getOrderConfirmation("clothing-preview", "BEV-AAAAAAAAAAAA", "a".repeat(32));
+    assert.equal(legacy.ok, true);
+    assert.equal(requests, 2);
+    assert.match(sentPath, /\/orders\/exchange$/);
     assert.deepEqual(sentBody, { reference: "BEV-AAAAAAAAAAAA", accessToken: "a".repeat(32) });
   } finally {
     globalThis.fetch = originalFetch;
@@ -185,7 +197,7 @@ test("tracking invalid, expired, and missing lookups share one non-enumerating r
     const messages: string[] = [];
     for (const code of ["invalid_link", "expired_link", "not_found"]) {
       globalThis.fetch = async () => new Response(JSON.stringify({ ok: false, code, message: `secret-${code}` }), { status: 404 });
-      const result = await trackOrder("clothing-preview", "BEV-1001", "a".repeat(32));
+      const result = await trackOrder("clothing-preview", "BEV-AAAAAAAAAAAA");
       assert.equal(result.ok, false);
       if (!result.ok) messages.push(result.message);
     }
