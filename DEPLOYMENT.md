@@ -1,5 +1,7 @@
 # BEEVO frontend release notes
 
+> **Master-repair update (20 December 2026):** additive backend drafts now cover entitlement/RLS, transactional inventory, cookie-scoped order access, webhook header deduplication, and a durable email worker. The current implementation audit is `docs/qa/INITIAL_REPAIR_AUDIT.md`; current local results are typecheck/lint, **46/46 tests**, and an **81-page** production build. The historical frontend-only statements below are retained for context, not as a description of the new backend drafts. Live migrations and provider/browser QA remain release blockers.
+
 **Acceptance checkpoint:** 20 December 2026 (UTC)  
 **Scope:** Prompt 1 public marketing frontend, Prompt 2 frontend-only seller account/onboarding/payment experience, Prompt 3 35-route seller-dashboard frontend, and Prompt 4 illustrative customer-storefront frontend. This is not approval to deploy a live account, seller/customer backend, payment, WhatsApp handoff, durable contact, or legal backend.
 

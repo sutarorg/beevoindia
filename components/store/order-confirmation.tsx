@@ -15,12 +15,12 @@ type ConfirmationState =
 
 export function OrderConfirmation({ storeSlug, reference }: { storeSlug: string; reference: string }) {
   const params = useParams<{ token: string }>();
-  const token = typeof params.token === "string" ? params.token : "";
+  const token = typeof params.token === "string" && params.token ? params.token : undefined;
   // Remount for new credentials so a previous order can never remain visible.
-  return <OrderConfirmationForToken key={`${reference}:${token}`} storeSlug={storeSlug} reference={reference} token={token} />;
+  return <OrderConfirmationForToken key={`${reference}:${token ?? ""}`} storeSlug={storeSlug} reference={reference} token={token} />;
 }
 
-function OrderConfirmationForToken({ storeSlug, reference, token }: { storeSlug: string; reference: string; token: string }) {
+function OrderConfirmationForToken({ storeSlug, reference, token }: { storeSlug: string; reference: string; token?: string }) {
   const [state, setState] = useState<ConfirmationState>({ status: "loading" });
   const base = `/store/${storeSlug}`;
 
@@ -28,10 +28,15 @@ function OrderConfirmationForToken({ storeSlug, reference, token }: { storeSlug:
     let active = true;
     getOrderConfirmation(storeSlug, reference, token).then((result) => {
       if (!active) return;
+      if (result.ok && token) {
+        // A legacy token is exchanged once; remove it from the address bar and
+        // browser history entry before showing the cookie-backed confirmation.
+        window.history.replaceState(null, "", `${base}/order?reference=${encodeURIComponent(reference)}`);
+      }
       setState(result.ok ? { status: "success", order: result.data.order } : { status: "error", message: result.message });
     });
     return () => { active = false; };
-  }, [storeSlug, reference, token]);
+  }, [storeSlug, reference, token, base]);
 
   if (state.status === "loading") {
     return <div className="store-confirmation-loading" aria-busy="true" aria-label="Verifying secure order confirmation"><span /><span /><span /></div>;
@@ -43,7 +48,7 @@ function OrderConfirmationForToken({ storeSlug, reference, token }: { storeSlug:
         <LockKeyhole size={32} aria-hidden="true" />
         <h1>We couldn’t open this confirmation</h1>
         <p role="alert">{state.message}</p>
-        <p>No customer details were revealed. Use tracking with both your reference and private access token.</p>
+        <p>No customer details were revealed. Use a valid secure confirmation session or an older private link.</p>
         <Link href={`${base}/track`} className="store-button store-button-primary">Go to order tracking</Link>
         <Link href={base} className="store-text-link">Return to store</Link>
       </div>
@@ -56,7 +61,7 @@ function OrderConfirmationForToken({ storeSlug, reference, token }: { storeSlug:
         <ShieldCheck size={32} aria-hidden="true" />
         <p className="store-product-kicker">Secure confirmation · no customer details exposed</p>
         <h1>{statusLabel(state.order.status)}</h1>
-        <p>Reference <strong>{state.order.reference}</strong>. This page was verified with both the reference and private access token; either credential alone is not enough.</p>
+        <p>Reference <strong>{state.order.reference}</strong>. This page was verified with your reference and secure browser session; an older private link is exchanged only once.</p>
       </div>
       <OrderStatusTimeline order={state.order} />
       <OrderSummary order={state.order} />

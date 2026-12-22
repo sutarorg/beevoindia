@@ -5,7 +5,7 @@ import { resolveStore } from "@/lib/backend/store-service";
 
 export const metadata: Metadata = {
   title: "Track an order request",
-  description: "Track a saved order request using both its reference and private access token. Reference-only lookups do not reveal customer details.",
+  description: "Track a saved order request with a secure browser session. Reference-only lookups do not reveal customer details.",
   robots: { index: false, follow: false, nocache: true },
 };
 

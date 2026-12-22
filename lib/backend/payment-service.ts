@@ -197,6 +197,13 @@ async function recordWebhookFailure(admin: DbClient, eventId: string, permanent:
   if (error) throw new BackendError("service_unavailable", "The webhook failure state could not be recorded.", { cause: error });
 }
 
+export function webhookEventIdentity(headerValue: unknown, bodyEventId: unknown): string {
+  const eventId = typeof headerValue === "string" ? headerValue.trim() : "";
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(eventId)) throw new BackendError("invalid_request", "Webhook event header is missing or invalid.");
+  if (bodyEventId !== undefined && bodyEventId !== eventId) throw new BackendError("invalid_request", "Webhook event ids do not match.");
+  return eventId;
+}
+
 export async function handleSubscriptionWebhook(request: NextRequest) {
   const raw = await request.text();
   const signature = request.headers.get("x-razorpay-signature") ?? "";
@@ -204,25 +211,34 @@ export async function handleSubscriptionWebhook(request: NextRequest) {
   if (!gateway.verifyWebhook(raw, signature)) throw new BackendError("unauthorized", "Webhook signature verification failed.");
   let event: { id?: string; event?: string; payload?: { payment?: { entity?: { id?: string; order_id?: string; amount?: number; currency?: string; status?: string } } } };
   try { event = JSON.parse(raw); } catch { throw new BackendError("invalid_request", "Invalid webhook body."); }
-  const eventId = typeof event.id === "string" ? event.id : "";
+
+  // Razorpay's event header is the durable deduplication identity. The body id,
+  // when present, must agree; it is never allowed to choose a different key.
+  const eventId = webhookEventIdentity(request.headers.get("x-razorpay-event-id"), event.id);
   const payment = event.payload?.payment?.entity;
-  if (!/^[A-Za-z0-9_-]{1,200}$/.test(eventId) || !payment?.id || !/^pay_[A-Za-z0-9_-]+$/.test(payment.id) || !payment.order_id || !/^order_[A-Za-z0-9_-]+$/.test(payment.order_id)) throw new BackendError("invalid_request", "Webhook event is incomplete.");
+  if (!payment?.id || !/^pay_[A-Za-z0-9_-]+$/.test(payment.id) || !payment.order_id || !/^order_[A-Za-z0-9_-]+$/.test(payment.order_id)) throw new BackendError("invalid_request", "Webhook event is incomplete.");
   const admin = createAdminClient();
   const eventHash = payloadHash(event);
-  const { data: existing, error: eventError } = await admin.from("webhook_events").select("id, result, payload_hash").eq("event_id", eventId).maybeSingle();
-  if (eventError) throw new BackendError("service_unavailable", "The webhook could not be recorded.", { cause: eventError });
-  if (existing && existing.payload_hash !== eventHash) throw new BackendError("invalid_request", "The webhook event id was reused with different details.");
-  if (existing?.result === "processed") return { received: true, duplicate: true };
-  if (!existing) {
-    const { error: insertError } = await admin.from("webhook_events").insert({
-      provider: "razorpay",
-      event_id: eventId,
-      event_name: typeof event.event === "string" ? event.event.slice(0, 160) : "unknown",
-      result: "received",
-      reconciliation_status: "pending",
-      payload_hash: eventHash,
-    });
-    if (insertError) throw new BackendError("service_unavailable", "The webhook could not be recorded.", { cause: insertError });
+  const eventName = typeof event.event === "string" ? event.event.slice(0, 160) : "unknown";
+
+  // Insert first. The unique event_id constraint resolves concurrent deliveries;
+  // a conflicting payload is rejected rather than silently deduplicated.
+  const { error: insertError } = await admin.from("webhook_events").insert({
+    provider: "razorpay",
+    event_id: eventId,
+    event_name: eventName,
+    result: "received",
+    reconciliation_status: "pending",
+    payload_hash: eventHash,
+  });
+  if (insertError) {
+    if (insertError.code !== "23505") throw new BackendError("service_unavailable", "The webhook could not be recorded.", { cause: insertError });
+    const { data: existing, error: eventError } = await admin.from("webhook_events").select("id, result, payload_hash").eq("event_id", eventId).maybeSingle();
+    if (eventError) throw new BackendError("service_unavailable", "The webhook could not be checked.", { cause: eventError });
+    if (!existing || existing.payload_hash !== eventHash) throw new BackendError("invalid_request", "The webhook event id was reused with different details.");
+    if (["processed", "rejected", "duplicate"].includes(existing.result)) return { received: true, duplicate: true };
+    // A previously received event may be retried after a transient failure.
+    // Payment reconciliation below remains provider-verified and idempotent.
   }
   try {
     // Fetch the payment from Razorpay; the webhook payload is not authoritative.

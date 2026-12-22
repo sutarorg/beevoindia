@@ -123,10 +123,6 @@ export function parsePublicOrder(value: unknown, expectedStoreSlug: string): Pub
   };
 }
 
-function accessToken(value: unknown): string | null {
-  return typeof value === "string" && STORE_TOKEN_PATTERN.test(value) ? value : null;
-}
-
 function handoffUrl(value: unknown): string | null | undefined {
   if (value === null) return null;
   if (typeof value !== "string") return undefined;
@@ -144,6 +140,12 @@ function handoffUrl(value: unknown): string | null | undefined {
 
 function failure(code: StoreApiFailureCode, message: string): StoreApiResult<never> {
   return { ok: false, code, message };
+}
+
+function orderResponse(value: unknown, storeSlug: string): OrderConfirmationResponse | null {
+  const body = record(value);
+  const order = body ? parsePublicOrder(body.order, storeSlug) : null;
+  return order ? { order } : null;
 }
 
 function publicFailure(code: StoreApiFailureCode, lookup: boolean): StoreApiResult<never> {
@@ -226,41 +228,49 @@ export function createCheckoutIntent(
     headers: { "Idempotency-Key": idempotencyKey },
   }, (value) => {
     const body = record(value);
-    if (!body) return null;
+    if (!body || "accessToken" in body) return null;
     const order = parsePublicOrder(body.order, storeSlug);
-    const token = accessToken(body.accessToken);
     const handoff = handoffUrl(body.handoffUrl);
-    return order && token && handoff !== undefined ? { order, accessToken: token, handoffUrl: handoff } : null;
+    return order && handoff !== undefined ? { order, handoffUrl: handoff } : null;
   });
 }
 
-export function getOrderConfirmation(
+/** Legacy links exchange their raw token once. New checkout never calls this
+ * function and never places a bearer token in a confirmation/tracking body. */
+export function exchangeOrderAccess(
   storeSlug: string,
   reference: string,
   token: string,
 ): Promise<StoreApiResult<OrderConfirmationResponse>> {
   if (!STORE_TOKEN_PATTERN.test(token) || !ORDER_REFERENCE_PATTERN.test(reference)) return Promise.resolve(failure("not_found", GENERIC_ORDER_LOOKUP_MESSAGE));
-  return request(storePath(storeSlug, "/orders/confirmation"), {
+  return request(storePath(storeSlug, "/orders/exchange"), {
     method: "POST",
     body: JSON.stringify({ reference, accessToken: token }),
-  }, (value) => {
-    const body = record(value);
-    const order = body ? parsePublicOrder(body.order, storeSlug) : null;
-    return order ? { order } : null;
-  }, true);
+  }, (value) => orderResponse(value, storeSlug), true);
+}
+
+export function getOrderConfirmation(
+  storeSlug: string,
+  reference: string,
+  legacyToken?: string,
+): Promise<StoreApiResult<OrderConfirmationResponse>> {
+  if (!ORDER_REFERENCE_PATTERN.test(reference)) return Promise.resolve(failure("not_found", GENERIC_ORDER_LOOKUP_MESSAGE));
+  if (legacyToken !== undefined) return exchangeOrderAccess(storeSlug, reference, legacyToken);
+  return request(storePath(storeSlug, "/orders/confirmation"), {
+    method: "POST",
+    body: JSON.stringify({ reference }),
+  }, (value) => orderResponse(value, storeSlug), true);
 }
 
 export function trackOrder(
   storeSlug: string,
   reference: string,
-  token: string,
+  legacyToken?: string,
 ): Promise<StoreApiResult<TrackedOrderResponse>> {
+  if (!ORDER_REFERENCE_PATTERN.test(reference)) return Promise.resolve(failure("not_found", GENERIC_ORDER_LOOKUP_MESSAGE));
+  if (legacyToken !== undefined) return exchangeOrderAccess(storeSlug, reference, legacyToken);
   return request(storePath(storeSlug, "/orders/track"), {
     method: "POST",
-    body: JSON.stringify({ reference, accessToken: token }),
-  }, (value) => {
-    const body = record(value);
-    const order = body ? parsePublicOrder(body.order, storeSlug) : null;
-    return order ? { order } : null;
-  }, true);
+    body: JSON.stringify({ reference }),
+  }, (value) => orderResponse(value, storeSlug), true);
 }
